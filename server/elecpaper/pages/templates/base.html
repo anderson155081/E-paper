@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: "Noto TC"; font-weight: 400; src: url("{{ fonts_url }}/NotoSansTC-Regular.otf"); }
+  @font-face { font-family: "Noto TC"; font-weight: 700; src: url("{{ fonts_url }}/NotoSansTC-Bold.otf"); }
+  :root {
+    {% for name, hex in colors.items() %}--{{ name }}: {{ hex }};
+    {% endfor %}
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: {{ width }}px; height: {{ height }}px; overflow: hidden;
+    background: var(--white); color: var(--black);
+    font-family: "Noto TC", sans-serif; font-weight: 400;
+    -webkit-font-smoothing: none; text-rendering: geometricPrecision; }
+  .num { font-variant-numeric: tabular-nums; }
+  {% block style %}{% endblock %}
+</style>
+</head>
+<body>
+{% block body %}<h1 style="font-size:120px;padding:60px;font-weight:700">{{ title }}</h1>{% endblock %}
+</body>
+</html>
