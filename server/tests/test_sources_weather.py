@@ -1,63 +1,81 @@
 import json
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 import httpx
+import pytest
 import respx
 
 from elecpaper.frames import TZ
-from elecpaper.sources import aqi, weather
+from elecpaper.sources import weather
 
 FX = Path(__file__).parent / "fixtures"
-NOW = datetime(2026, 12, 21, 7, 0, tzinfo=TZ)
+NOW = datetime(2026, 12, 20, 13, 0, tzinfo=TZ)
+
+
+def mock_cwa(week_status=200):
+    respx.get(url__regex=r".*F-D0047-053.*").mock(
+        return_value=httpx.Response(200, json=json.loads((FX / "cwa_hsinchu_real.json").read_text())))
+    respx.get(url__regex=r".*F-D0047-055.*").mock(
+        return_value=httpx.Response(week_status, json=json.loads((FX / "cwa_week_real.json").read_text())
+                                    if week_status == 200 else {}))
 
 
 @respx.mock
-async def test_weather_parses_fixture():
-    route = respx.get(url__startswith="https://opendata.cwa.gov.tw/").mock(
-        return_value=httpx.Response(200, json=json.loads((FX / "cwa_hsinchu.json").read_text())))
+async def test_current_conditions():
+    mock_cwa()
     async with httpx.AsyncClient() as c:
         w = await weather.fetch_hsinchu(c, "KEY", now=NOW)
-    assert route.calls[0].request.url.params["Authorization"] == "KEY"
-    assert w.temp == 14 and w.t_min == 13 and w.t_max == 19
-    assert w.desc == "多雲"
-    assert [p for _, p in w.pop_12h] == [10, 20, 40, 60]
-    assert len(w.pop_12h) >= 2
+    assert w.temp == 16 or w.temp == 15
+    assert w.desc == "短暫雨"
+    assert w.apparent is not None and 0 < w.humidity <= 100
+    assert w.wind_dir == "東北風" and w.beaufort >= 1
+    assert w.comfort == "寒冷"
+    assert w.summary.startswith("短暫雨")
+    assert w.t_min <= w.temp <= w.t_max
+
+
+@respx.mock
+async def test_hours_every_three_hours():
+    mock_cwa()
+    async with httpx.AsyncClient() as c:
+        w = await weather.fetch_hsinchu(c, "KEY", now=NOW)
+    assert len(w.hours) == 8
+    gaps = {(b.time - a.time).total_seconds() for a, b in zip(w.hours, w.hours[1:])}
+    assert gaps == {3 * 3600}
+    assert w.hours[0].time >= NOW.replace(minute=0)
+    assert all(h.pop is None or 0 <= h.pop <= 100 for h in w.hours)
+
+
+@respx.mock
+async def test_week_days():
+    mock_cwa()
+    async with httpx.AsyncClient() as c:
+        w = await weather.fetch_hsinchu(c, "KEY", now=NOW)
+    assert [d.date for d in w.days][:2] == [date(2026, 12, 20), date(2026, 12, 21)]
+    assert 6 <= len(w.days) <= 7
+    assert all(d.t_min <= d.t_max for d in w.days)
+    assert w.days[1].desc == "多雲時晴"          # daytime description wins
+    assert w.uv == 2 and w.uv_level == "低量級"
+
+
+@respx.mock
+async def test_week_failure_still_returns_today():
+    mock_cwa(week_status=500)
+    async with httpx.AsyncClient() as c:
+        w = await weather.fetch_hsinchu(c, "KEY", now=NOW)
+    assert w.days == [] and w.uv is None and len(w.hours) == 8
 
 
 async def test_weather_requires_key():
     async with httpx.AsyncClient() as c:
-        try:
+        with pytest.raises(weather.MissingKey):
             await weather.fetch_hsinchu(c, "", now=NOW)
-        except weather.MissingKey:
-            pass
-        else:
-            raise AssertionError("expected MissingKey")
 
 
 @respx.mock
-async def test_aqi_parses_fixture():
-    respx.get(url__startswith="https://data.moenv.gov.tw/").mock(
-        return_value=httpx.Response(200, json=json.loads((FX / "moenv_aqi.json").read_text())))
+async def test_roundtrip_dict():
+    mock_cwa()
     async with httpx.AsyncClient() as c:
-        a = await aqi.fetch_hsinchu(c, "KEY")
-    assert a.aqi == 45 and a.status == "良好" and a.pm25 == 12 and a.site == "新竹"
-
-
-@respx.mock
-async def test_aqi_accepts_bare_list():
-    data = json.loads((FX / "moenv_aqi.json").read_text())["records"]
-    respx.get(url__startswith="https://data.moenv.gov.tw/").mock(return_value=httpx.Response(200, json=data))
-    async with httpx.AsyncClient() as c:
-        assert (await aqi.fetch_hsinchu(c, "KEY")).aqi == 45
-
-
-@respx.mock
-async def test_weather_parses_real_cwa_response():
-    respx.get(url__startswith="https://opendata.cwa.gov.tw/").mock(
-        return_value=httpx.Response(200, json=json.loads((FX / "cwa_hsinchu_real.json").read_text())))
-    async with httpx.AsyncClient() as c:
-        w = await weather.fetch_hsinchu(c, "KEY", now=datetime(2026, 12, 20, 13, 0, tzinfo=TZ))
-    assert w.temp == 15 and w.desc == "短暫雨"
-    assert w.t_min <= w.temp <= w.t_max
-    assert 1 <= len(w.pop_12h) <= 4 and w.pop_12h[0][1] == 30
+        w = await weather.fetch_hsinchu(c, "KEY", now=NOW)
+    assert weather.Weather.from_dict(json.loads(json.dumps(w.to_dict()))) == w

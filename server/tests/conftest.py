@@ -9,7 +9,7 @@ from elecpaper.main import create_app
 
 @pytest.fixture
 def settings(tmp_path):
-    return Settings(data_dir=tmp_path, cwa_api_key="", moenv_api_key="")
+    return Settings(data_dir=tmp_path, cwa_api_key="")
 
 
 @pytest.fixture
@@ -79,4 +79,4 @@ async def renderer():
 
 @pytest.fixture
 def settings_obj(tmp_path):
-    return Settings(data_dir=tmp_path, cwa_api_key="", moenv_api_key="")
+    return Settings(data_dir=tmp_path, cwa_api_key="")

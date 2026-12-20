@@ -48,9 +48,9 @@ async def test_stocks_context_uses_cache_time_when_stale(db_conn, settings):
 
 # 3 — weather page carries an "updated at" line, marked when stale
 def test_weather_template_shows_updated_time(renderer):
-    w, a, s = weather_page.sample(NOW)
+    w, s = weather_page.sample(NOW)
     html = renderer.env.get_template("weather.html").render(
-        **weather_page.context(w, a, s, NOW, "portrait", updated=NOW.replace(hour=7, minute=5), stale=True),
+        **weather_page.context(w, s, NOW, "portrait", updated=NOW.replace(hour=7, minute=5), stale=True),
         colors={}, fonts_url="", width=1200, height=1600)
     assert "更新於 07:05" in html and "資料延遲" in html
 

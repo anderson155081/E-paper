@@ -1,6 +1,6 @@
-# 03 申請天氣、空品的 API 金鑰（免費）
+# 03 申請天氣的 API 金鑰（免費）
 
-兩個金鑰都填在 `server/.env`，填好後重新啟動 `./run.sh`。
+金鑰填在 `server/.env`，填好後重新啟動 `./run.sh`。
 
 ## 中央氣象署（天氣）
 
@@ -13,19 +13,8 @@
 4. 測試（應該看到含有「新竹市」「東區」的 JSON）：
    ```bash
    curl -s "https://opendata.cwa.gov.tw/api/v1/rest/datastore/F-D0047-053?Authorization=你的金鑰&LocationName=東區" | head -c 400
-   ```
 
-## 環境部（空氣品質）
-
-1. 打開 <https://data.moenv.gov.tw/>，右上角「登入」→「註冊會員」。
-2. 登入後到「會員專區 → API 金鑰」申請，金鑰會寄到你的 Email。
-3. 填進 `.env`：
-   ```
-   MOENV_API_KEY=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
-   ```
-4. 測試（應該看到 `"sitename":"新竹"` 和 `aqi`）：
-   ```bash
-   curl -s "https://data.moenv.gov.tw/api/v2/aqx_p_432?api_key=你的金鑰&format=JSON&filters=sitename,EQ,新竹" | head -c 400
+天氣頁會用到兩份資料：逐 3 小時預報（F-D0047-053）和一週預報（F-D0047-055），同一把金鑰都能用。
    ```
 
 ## 沒有生效？

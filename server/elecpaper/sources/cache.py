@@ -20,8 +20,12 @@ class Cached(Generic[T]):
     def last(self) -> tuple[T | None, datetime | None]:
         if not self.path.exists():
             return None, None
-        d = json.loads(self.path.read_text())
-        return self.decode(d["value"]), datetime.fromisoformat(d["at"])
+        try:
+            d = json.loads(self.path.read_text())
+            return self.decode(d["value"]), datetime.fromisoformat(d["at"])
+        except (ValueError, KeyError, TypeError) as e:  # cache from an older format: ignore it
+            log.warning("cache %s unreadable: %r", self.path.stem, e)
+            return None, None
 
     async def get(self, fetch: Callable[[], Awaitable[T]]) -> tuple[T | None, datetime | None, bool]:
         try:

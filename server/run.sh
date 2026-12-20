@@ -9,7 +9,7 @@ if ! command -v uv >/dev/null 2>&1; then
 fi
 if [ ! -f .env ]; then
   cp .env.example .env
-  echo "已建立 .env。要顯示天氣和空品，請照 docs/guides/03-申請API金鑰.md 填入金鑰。"
+  echo "已建立 .env。要顯示天氣，請照 docs/guides/03-申請API金鑰.md 填入金鑰。"
 fi
 
 uv sync -q

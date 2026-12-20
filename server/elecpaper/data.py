@@ -7,7 +7,7 @@ import httpx
 
 from .config import Settings
 from .pages.stocks import build_context
-from .sources import aqi, crypto, fx, twse, us, weather
+from .sources import crypto, fx, twse, us, weather
 from .sources.cache import Cached
 from .sources.models import Quote
 
@@ -77,16 +77,11 @@ async def _one(coro) -> list[Quote]:
     return [await coro]
 
 
-async def weather_and_aqi(settings: Settings, client: httpx.AsyncClient | None):
-    """(weather, aqi, updated, stale): updated is the oldest fetch time shown; stale if any source failed."""
+async def weather_data(settings: Settings, client: httpx.AsyncClient | None):
+    """(weather, updated, stale): updated is when the shown forecast was fetched."""
     wc = Cached("weather", settings.data_dir, encode=lambda w: w.to_dict(), decode=weather.Weather.from_dict)
-    ac = Cached("aqi", settings.data_dir, encode=lambda a: a.to_dict(), decode=aqi.Aqi.from_dict)
     if client is None:
-        (w, wat), (a, aat) = wc.last(), ac.last()
-        ws = as_ = True
-    else:
-        w, wat, ws = await wc.get(lambda: weather.fetch_hsinchu(client, settings.cwa_api_key))
-        a, aat, as_ = await ac.get(lambda: aqi.fetch_hsinchu(client, settings.moenv_api_key))
-    times = [t for t in (wat, aat) if t]
-    stale = (ws and w is not None) or (as_ and a is not None)
-    return w, a, (min(times) if times else None), stale
+        w, at = wc.last()
+        return w, at, w is not None
+    w, at, stale = await wc.get(lambda: weather.fetch_hsinchu(client, settings.cwa_api_key))
+    return w, at, stale and w is not None

@@ -12,7 +12,7 @@ import numpy as np
 
 from . import db, photos
 from .config import Settings
-from .data import stocks_context, weather_and_aqi
+from .data import stocks_context, weather_data
 from .epaper import quantize_exact, to_native
 from .frames import TZ, FrameStore
 from .pages import photo as photo_page
@@ -175,9 +175,9 @@ class Runner:
                 return await asyncio.to_thread(photo_page.build, photos.path(self.settings.data_dir, pid),
                                                orient, ds["show_date"], now.date())
             if page == "weather":
-                w, a, updated, stale = await weather_and_aqi(self.settings, client)
+                w, updated, stale = await weather_data(self.settings, client)
                 s = await stocks_context(self.conn, self.settings, client, now)
-                return await weather_page.build(self.renderer, w, a, s, now, orient, updated, stale)
+                return await weather_page.build(self.renderer, w, s, now, orient, updated, stale)
             if page == "stocks":
                 return await stocks_page.build(self.renderer, await stocks_context(self.conn, self.settings, client, now), orient)
             return quantize_exact(testpattern.build(orient))

@@ -10,7 +10,7 @@
 
 1. [備份出廠韌體與燒錄](docs/guides/01-備份與燒錄.md)
 2. [啟動伺服器](docs/guides/02-啟動伺服器.md)
-3. [申請天氣／空品金鑰](docs/guides/03-申請API金鑰.md)
+3. [申請天氣金鑰](docs/guides/03-申請API金鑰.md)
 4. [手機加到主畫面](docs/guides/04-手機加到主畫面.md)
 5. [上牆與走線](docs/guides/05-上牆與走線.md)
 

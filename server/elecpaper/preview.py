@@ -36,7 +36,8 @@ async def main(page: str, out: Path, orientation: str = "portrait") -> None:
             idx = await stocks.build(r, stocks.build_context(q, h, 32.4, False, now), orientation)
         elif page == "weather":
             from .pages import weather
-            idx = await weather.build(r, *weather.sample(now), now, orientation)
+            w, s = weather.sample(now)
+            idx = await weather.build(r, w, s, now, orientation, now, False)
         else:
             raise SystemExit(f"unknown page {page}")
         _png(idx, out)

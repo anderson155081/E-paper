@@ -1,113 +1,152 @@
 {% extends "base.html" %}
 {% from "_macros.html" import price %}
+
+{% macro wx(kind) -%}
+<svg viewBox="0 0 120 120" class="wx">
+{% if kind in ("sun", "partly") %}
+  <g transform="{{ 'translate(-14,-14)' if kind == 'partly' else '' }}">
+    <circle cx="60" cy="60" r="{{ 22 if kind == 'partly' else 28 }}" fill="var(--yellow)" stroke="var(--black)" stroke-width="5"/>
+    {% for a in range(0, 360, 45) %}<line x1="60" y1="{{ 26 if kind == 'partly' else 18 }}" x2="60" y2="{{ 16 if kind == 'partly' else 8 }}" stroke="var(--black)" stroke-width="6" stroke-linecap="round" transform="rotate({{ a }} 60 60)"/>{% endfor %}
+  </g>
+{% endif %}
+{% if kind in ("cloud", "partly", "rain", "storm") %}
+  <path d="M32 86 h58 a18 18 0 0 0 0-36 a26 26 0 0 0-50-4 a20 20 0 0 0-8 40z" fill="var(--white)" stroke="var(--black)"
+        stroke-width="6" stroke-linejoin="round" transform="{{ 'translate(8,10)' if kind == 'partly' else 'translate(0,-6)' }}"/>
+{% endif %}
+{% if kind == "rain" %}{% for x in (40, 60, 80) %}<line x1="{{ x }}" y1="92" x2="{{ x - 6 }}" y2="110" stroke="var(--blue)" stroke-width="7" stroke-linecap="round"/>{% endfor %}{% endif %}
+{% if kind == "storm" %}<path d="M62 84 l-12 18 h12 l-8 16 l22-24 h-12 l8-10z" fill="var(--yellow)" stroke="var(--black)" stroke-width="3"/>{% endif %}
+</svg>
+{%- endmacro %}
+
 {% block style %}
-  body { padding: 72px; display: flex; flex-direction: column; gap: 48px; }
+  body { padding: {{ "56px 64px" if landscape else "64px 64px 56px" }}; display: flex; flex-direction: column; gap: {{ 26 if landscape else 34 }}px; }
   .head { display: flex; justify-content: space-between; align-items: flex-end;
-    border-bottom: 6px solid var(--black); padding-bottom: 28px; }
-  .date { font-size: 112px; font-weight: 700; line-height: 1; }
-  .sub { font-size: 40px; text-align: right; line-height: 1.4; }
-  .sub .upd { font-size: 28px; }
-  .hero { display: flex; align-items: center; justify-content: space-between; }
-  .temp { font-size: 280px; font-weight: 700; line-height: .9; letter-spacing: -8px; }
-  .temp sup { font-size: 120px; vertical-align: top; letter-spacing: 0; }
-  .desc { font-size: 64px; font-weight: 700; margin-top: 24px; }
-  .range { font-size: 40px; margin-top: 10px; }
+    border-bottom: 6px solid var(--black); padding-bottom: 22px; }
+  .date { font-size: {{ 88 if landscape else 100 }}px; font-weight: 700; line-height: 1; }
+  .sub { font-size: 36px; text-align: right; line-height: 1.35; }
+  .sub .upd { font-size: 26px; }
+  .red { color: var(--red); } .green { color: var(--green); } .black { color: var(--black); } .blue { color: var(--blue); }
+
+  .now { display: grid; grid-template-columns: auto 1fr; gap: 40px; align-items: center; }
+  .hero { display: flex; align-items: center; gap: 18px; }
+  .temp { font-size: {{ 200 if landscape else 230 }}px; font-weight: 700; line-height: .85; letter-spacing: -6px; }
+  .temp sup { font-size: 90px; vertical-align: top; letter-spacing: 0; }
+  .hero .wx { width: {{ 170 if landscape else 190 }}px; height: {{ 170 if landscape else 190 }}px; }
+  .desc { font-size: 54px; font-weight: 700; line-height: 1.15; }
+  .range { font-size: 34px; margin-top: 6px; white-space: nowrap; }
   .range b { font-weight: 700; }
-  .icon svg { width: 360px; height: 360px; }
-  h2 { font-size: 36px; font-weight: 700; margin-bottom: 20px; letter-spacing: 2px; }
-  .cards { display: grid; grid-template-columns: {{ "1.4fr 1fr" if not landscape else "1.6fr 1fr" }}; gap: 40px; }
-  .card { border: 4px solid var(--black); border-radius: 28px; padding: 32px 36px; }
-  .bars { display: flex; align-items: flex-end; gap: 28px; height: 250px; }
-  .bar { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
-  .bar .v { font-size: 36px; font-weight: 700; margin-bottom: 8px; }
-  .bar .fill { width: 100%; background: var(--blue); border-radius: 12px 12px 0 0; min-height: 6px; }
-  .bar .t { font-size: 30px; margin-top: 10px; }
-  .aqi { display: flex; flex-direction: column; align-items: flex-start; }
-  .aqi .num { font-size: 140px; font-weight: 700; line-height: 1; padding: 6px 28px; border-radius: 24px; margin: 4px 0 16px; }
-  .aqi .num.green { background: var(--green); color: var(--white); }
-  .aqi .num.yellow { background: var(--yellow); color: var(--black); }
-  .aqi .num.red { background: var(--red); color: var(--white); }
-  .aqi .st { font-size: 44px; font-weight: 700; }
-  .aqi .pm { font-size: 32px; margin-top: 6px; }
-  .missing { font-size: 34px; line-height: 1.5; padding: 20px 0; }
-  .ticker { margin-top: auto; border-top: 6px solid var(--black); padding-top: 28px;
-    display: grid; grid-template-columns: repeat({{ [s.rows|length, 4]|min if s and s.rows else 1 }}, 1fr); gap: 24px; }
-  .tk .n { font-size: 32px; font-weight: 700; white-space: nowrap; overflow: hidden; }
-  .tk .p { font-size: 44px; font-weight: 700; line-height: 1.2; }
-  .tk .c { font-size: 30px; font-weight: 700; }
-  .red { color: var(--red); } .green { color: var(--green); } .black { color: var(--black); }
+  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 28px; margin-top: 22px; }
+  .fact .k { font-size: 26px; }
+  .fact .v { font-size: 40px; font-weight: 700; line-height: 1.15; }
+  .summary { font-size: 28px; line-height: 1.5; border-left: 8px solid var(--blue); padding: 4px 0 4px 20px; }
+
+  h2 { font-size: 32px; font-weight: 700; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: baseline; }
+  h2 small { font-size: 24px; font-weight: 400; }
+  .strip { display: grid; grid-template-columns: repeat({{ (w.hours|length) if w and w.hours else 1 }}, 1fr);
+    border: 4px solid var(--black); border-radius: 22px; padding: 16px 6px; }
+  .strip .c { text-align: center; }
+  .strip .c + .c { border-left: 2px solid var(--black); }
+  .strip .t { font-size: 26px; }
+  .strip .wx { width: 70px; height: 70px; display: block; margin: 4px auto; }
+  .strip .deg { font-size: 38px; font-weight: 700; line-height: 1.1; }
+  .strip .pop { font-size: 24px; font-weight: 700; color: var(--blue); }
+  .week { display: grid; grid-template-columns: repeat({{ (w.days|length) if w and w.days else 1 }}, 1fr);
+    border: 4px solid var(--black); border-radius: 22px; padding: 16px 6px; }
+  .week .c { text-align: center; }
+  .week .c + .c { border-left: 2px solid var(--black); }
+  .week .d { font-size: 28px; font-weight: 700; }
+  .week .wx { width: 70px; height: 70px; display: block; margin: 2px auto; }
+  .week .hi { font-size: 34px; font-weight: 700; color: var(--red); line-height: 1.1; }
+  .week .lo { font-size: 30px; font-weight: 700; color: var(--blue); line-height: 1.1; }
+  .week .pop { font-size: 22px; margin-top: 2px; }
+  .missing { font-size: 36px; line-height: 1.6; padding: 40px 0; }
+
+  .ticker { margin-top: auto; border-top: 4px solid var(--black); padding-top: 16px;
+    display: grid; grid-template-columns: repeat({{ [s.rows|length, 4]|min if s and s.rows else 1 }}, 1fr); gap: 16px; }
+  .tk { display: flex; flex-direction: column; }
+  .tk .n { font-size: 24px; font-weight: 700; white-space: nowrap; overflow: hidden; }
+  .tk .p { font-size: 32px; font-weight: 700; line-height: 1.15; }
+  {% if landscape %}
+  .cols { display: grid; grid-template-columns: 1.05fr 1fr; gap: 44px; flex: 1; min-height: 0; }
+  .cols > div { display: flex; flex-direction: column; gap: 26px; }
+  .strip { grid-template-columns: repeat(4, 1fr); row-gap: 14px; }
+  .strip .c:nth-child(5) { border-left: 0; }
+  .strip .wx, .week .wx { width: 56px; height: 56px; }
+  {% endif %}
 {% endblock %}
+
 {% block body %}
 <div class="head">
   <div class="date">{{ date_big }}</div>
-  <div class="sub">{{ weekday }}　新竹{% if updated %}<br><span class="upd">更新於 {{ updated.strftime("%H:%M") }}{% if stale %} <b class="red">（資料延遲）</b>{% endif %}</span>{% endif %}</div>
+  <div class="sub">{{ weekday }}　新竹市東區{% if updated %}<br><span class="upd">更新於 {{ updated.strftime("%H:%M") }}{% if stale %} <b class="red">（資料延遲）</b>{% endif %}</span>{% endif %}</div>
 </div>
 
 {% if w %}
-<div class="hero">
+{% if landscape %}<div class="cols"><div>{% endif %}
+<section class="now">
   <div>
-    <div class="temp">{{ "%.0f"|format(w.temp) }}<sup>°</sup></div>
+    <div class="hero">
+      <div class="temp">{{ "%.0f"|format(w.temp) }}<sup>°</sup></div>
+      {{ wx(icon) }}
+    </div>
+  </div>
+  <div>
     <div class="desc">{{ w.desc }}</div>
-    <div class="range">最高 <b>{{ "%.0f"|format(w.t_max) }}°</b>　最低 <b>{{ "%.0f"|format(w.t_min) }}°</b></div>
+    <div class="range">最高 <b class="red">{{ "%.0f"|format(w.t_max) }}°</b>　最低 <b class="blue">{{ "%.0f"|format(w.t_min) }}°</b></div>
   </div>
-  <div class="icon">
-    <svg viewBox="0 0 120 120">
-    {% if icon in ("sun", "partly") %}
-      <g transform="{{ 'translate(-14,-14)' if icon == 'partly' else '' }}">
-        <circle cx="60" cy="60" r="{{ 22 if icon == 'partly' else 28 }}" fill="var(--yellow)" stroke="var(--black)" stroke-width="4"/>
-        {% for a in range(0, 360, 45) %}<line x1="60" y1="{{ 18 if icon != 'partly' else 26 }}" x2="60" y2="{{ 8 if icon != 'partly' else 16 }}" stroke="var(--black)" stroke-width="5" stroke-linecap="round" transform="rotate({{ a }} 60 60)"/>{% endfor %}
-      </g>
-    {% endif %}
-    {% if icon in ("cloud", "partly", "rain", "storm") %}
-      <path d="M32 86 h58 a18 18 0 0 0 0-36 a26 26 0 0 0-50-4 a20 20 0 0 0-8 40z"
-            fill="var(--white)" stroke="var(--black)" stroke-width="5" stroke-linejoin="round"
-            transform="{{ 'translate(8,10)' if icon == 'partly' else 'translate(0,-6)' }}"/>
-    {% endif %}
-    {% if icon == "rain" %}
-      {% for x in (40, 60, 80) %}<line x1="{{ x }}" y1="92" x2="{{ x - 6 }}" y2="110" stroke="var(--blue)" stroke-width="6" stroke-linecap="round"/>{% endfor %}
-    {% endif %}
-    {% if icon == "storm" %}
-      <path d="M62 84 l-12 18 h12 l-8 16 l22-24 h-12 l8-10z" fill="var(--yellow)" stroke="var(--black)" stroke-width="3"/>
-    {% endif %}
-    </svg>
+</section>
+<section class="facts">
+  <div class="fact"><div class="k">體感溫度</div><div class="v">{% if w.apparent is not none %}{{ "%.0f"|format(w.apparent) }}°{% else %}—{% endif %}{% if w.comfort %}　<span style="font-size:30px">{{ w.comfort }}</span>{% endif %}</div></div>
+  <div class="fact"><div class="k">相對濕度</div><div class="v">{{ w.humidity }}%</div></div>
+  <div class="fact"><div class="k">風</div><div class="v">{{ w.wind_dir }} {{ w.beaufort }} 級</div></div>
+  <div class="fact"><div class="k">紫外線</div><div class="v">{% if w.uv is not none %}{{ w.uv }}　<span style="font-size:30px">{{ w.uv_level }}</span>{% else %}—{% endif %}</div></div>
+</section>
+{% if w.summary %}<div class="summary">{{ w.summary }}</div>{% endif %}
+{% if landscape %}</div><div>{% endif %}
+
+{% if w.hours %}
+<section>
+  <h2>未來 24 小時 <small>每 3 小時</small></h2>
+  <div class="strip">
+    {% for h in w.hours %}
+    <div class="c">
+      <div class="t">{{ h.time.strftime("%H") }}時</div>
+      {{ wx(icon_for(h.desc)) }}
+      <div class="deg">{{ "%.0f"|format(h.temp) }}°</div>
+      <div class="pop">{% if h.pop is not none %}☂ {{ h.pop }}%{% endif %}</div>
+    </div>
+    {% endfor %}
   </div>
-</div>
-{% else %}
-<div class="missing">天氣資料暫缺<br>請確認已在 .env 設定 CWA_API_KEY</div>
+</section>
 {% endif %}
 
-<div class="cards">
-  <div class="card">
-    <h2>降雨機率</h2>
-    {% if w and w.pop_12h %}
-    <div class="bars">
-      {% for t, p in w.pop_12h %}
-      <div class="bar">
-        <div class="v">{{ p }}%</div>
-        <div class="fill" style="height: {{ (p * 1.6)|int }}px"></div>
-        <div class="t">{{ t.strftime("%H") }}時</div>
-      </div>
-      {% endfor %}
+{% if w.days %}
+<section>
+  <h2>一週</h2>
+  <div class="week">
+    {% for d in w.days %}
+    <div class="c">
+      <div class="d">{{ day_label(d.date) }}</div>
+      {{ wx(icon_for(d.desc)) }}
+      <div class="hi">{{ "%.0f"|format(d.t_max) }}°</div>
+      <div class="lo">{{ "%.0f"|format(d.t_min) }}°</div>
+      <div class="pop">{% if d.pop is not none %}☂ {{ d.pop }}%{% endif %}</div>
     </div>
-    {% else %}<div class="missing">暫無資料</div>{% endif %}
+    {% endfor %}
   </div>
-  <div class="card aqi">
-    <h2>空氣品質</h2>
-    {% if a %}
-      <div class="num {{ aqi_color }}">{{ a.aqi }}</div>
-      <div class="st">{{ a.status }}</div>
-      <div class="pm">PM2.5　{{ "%.0f"|format(a.pm25) }} μg/m³</div>
-    {% else %}<div class="missing">暫無資料<br>請設定 MOENV_API_KEY</div>{% endif %}
-  </div>
-</div>
+</section>
+{% endif %}
+{% if landscape %}</div></div>{% endif %}
+{% else %}
+<div class="missing">天氣資料暫缺<br>請確認 server/.env 已設定 CWA_API_KEY，並重新啟動伺服器</div>
+{% endif %}
 
-{% if s and s.rows %}
+{% if s and s.rows and not landscape %}
 <div class="ticker">
   {% for r in s.rows[:4] %}
   <div class="tk">
     <div class="n">{{ r.name }}</div>
-    <div class="p">{{ price(r.price, r.currency) }}</div>
-    <div class="c {{ r.color }}">{{ "{:+.2f}".format(r.change_pct) }}%</div>
+    <div class="p">{{ price(r.price, r.currency) }} <span class="{{ r.color }}" style="font-size:24px">{{ "{:+.2f}".format(r.change_pct) }}%</span></div>
   </div>
   {% endfor %}
 </div>
