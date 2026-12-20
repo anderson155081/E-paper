@@ -31,3 +31,34 @@ def store(app):
 @pytest.fixture
 def conn(app):
     return app.state.conn
+
+
+import io as _io
+
+from PIL import Image as _Image
+
+
+def make_jpeg(w: int, h: int, color=(200, 80, 40), exif_orientation: int | None = None) -> bytes:
+    img = _Image.new("RGB", (w, h), color)
+    buf = _io.BytesIO()
+    if exif_orientation:
+        exif = _Image.Exif()
+        exif[0x0112] = exif_orientation
+        img.save(buf, "JPEG", exif=exif)
+    else:
+        img.save(buf, "JPEG")
+    return buf.getvalue()
+
+
+@pytest.fixture
+def heic_bytes():
+    import pillow_heif
+    pillow_heif.register_heif_opener()
+    buf = _io.BytesIO()
+    _Image.new("RGB", (640, 480), (30, 120, 200)).save(buf, "HEIF")
+    return buf.getvalue()
+
+
+@pytest.fixture
+def db_conn(tmp_path):
+    return db.connect(tmp_path / "t.db")
