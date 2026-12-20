@@ -48,9 +48,10 @@ def test_photo_gaps_between_slots_have_distinct_keys():
 def test_manual_push_holds_until_next_slot():
     key = active_slot(at(10, 0), DEFAULT_SLOTS)[1]
     s = State(last_auto_refresh=at(9, 0), last_slot_key=key, manual_page="stocks",
-              manual_until_slot_key=key, last_photo_change=at(7, 0))
-    assert decide(at(12, 0), DEFAULT_SLOTS, s).page is None          # would rotate photo, but manual holds
-    assert decide(at(13, 30), DEFAULT_SLOTS, s) == Decision("stocks", "slot_change")
+              manual_until_slot_key=key, manual_at=at(10, 0), last_photo_change=at(7, 0))
+    # setting "到下一個時段" (manual_hold=None): would rotate photo, but manual holds
+    assert decide(at(12, 0), DEFAULT_SLOTS, s, manual_hold=None).page is None
+    assert decide(at(13, 30), DEFAULT_SLOTS, s, manual_hold=None) == Decision("stocks", "slot_change")
 
 
 def test_photo_rotates_every_two_hours():
@@ -63,3 +64,33 @@ def test_photo_rotates_every_two_hours():
 def test_custom_slot_parsing():
     slots = [Slot(time(6, 0), time(6, 30), {0, 1, 2, 3, 4, 5, 6}, "weather")]
     assert decide(at(6, 10), slots, State()).page == "weather"
+
+
+# ---- manual push hold expires after a while (default 1 hour) ----
+
+def _held(at_h, at_m, day=20):  # 2026-12-20 is a Sunday: one long photo slot 09:00–23:00
+    key = active_slot(at(at_h, at_m, day), DEFAULT_SLOTS)[1]
+    return State(last_auto_refresh=at(14, 0, day), last_slot_key=key, manual_page="stocks",
+                 manual_until_slot_key=key, manual_at=at(at_h, at_m, day), last_photo_change=at(15, 0, day))
+
+
+def test_manual_hold_expires_after_an_hour():
+    s = _held(17, 12)
+    assert decide(at(17, 50, 20), DEFAULT_SLOTS, s, manual_hold=timedelta(hours=1)).page is None
+    assert decide(at(18, 13, 20), DEFAULT_SLOTS, s, manual_hold=timedelta(hours=1)) == Decision("photo", "photo_rotate")
+
+
+def test_manual_hold_until_next_slot_when_disabled():
+    s = _held(17, 12)
+    assert decide(at(22, 0, 20), DEFAULT_SLOTS, s, manual_hold=None).page is None
+
+
+def test_slot_change_still_ends_hold_early():
+    s = _held(8, 50, day=21)   # Monday, inside weather slot 07–09
+    assert decide(at(9, 0, 21), DEFAULT_SLOTS, s, manual_hold=timedelta(hours=1)) == Decision("photo", "slot_change")
+
+
+def test_legacy_hold_without_timestamp_is_released():
+    s = _held(17, 12)
+    s.manual_at = None            # state saved by the previous version
+    assert decide(at(18, 15, 20), DEFAULT_SLOTS, s, manual_hold=timedelta(hours=1)).page == "photo"

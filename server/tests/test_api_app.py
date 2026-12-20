@@ -77,7 +77,7 @@ def test_schedule_roundtrip_and_validation(app_client):
 
 def test_settings_roundtrip(app_client):
     s = app_client.get("/api/app/settings").json()
-    assert s["orientation"] == "portrait"
+    assert s["orientation"] == "portrait" and s["manual_hold_minutes"] == 60
     s.update(orientation="landscape", show_date=True)
     assert app_client.put("/api/app/settings", json=s).status_code == 204
     assert app_client.get("/api/app/settings").json()["orientation"] == "landscape"

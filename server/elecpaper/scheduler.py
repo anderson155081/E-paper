@@ -47,6 +47,7 @@ class State:
     last_slot_key: str | None = None
     manual_page: str | None = None
     manual_until_slot_key: str | None = None
+    manual_at: datetime | None = None
     last_photo_change: datetime | None = None
     current_photo: int | None = None
 
@@ -86,10 +87,14 @@ def active_slot(now: datetime, slots: list[Slot]) -> tuple[str, str]:
 
 def decide(now: datetime, slots: list[Slot], state: State,
            photo_interval: timedelta = timedelta(hours=2),
-           min_gap: timedelta = timedelta(minutes=60)) -> Decision:
+           min_gap: timedelta = timedelta(minutes=60),
+           manual_hold: timedelta | None = timedelta(hours=1)) -> Decision:
+    """manual_hold: how long a manual push stays before the schedule resumes (None = until the next slot)."""
     page, key = active_slot(now, slots)
     if state.manual_page and state.manual_until_slot_key == key:
-        return Decision(None, "none")
+        # A hold saved by an older version has no timestamp: treat it as expired.
+        if manual_hold is None or (state.manual_at and now - state.manual_at < manual_hold):
+            return Decision(None, "none")
     if key != state.last_slot_key:
         return Decision(None, "quiet") if page == "quiet" else Decision(page, "slot_change")
     if page == "quiet":
@@ -123,7 +128,7 @@ def save_slots(conn: sqlite3.Connection, slots: list[Slot]) -> None:
 
 def _load_state(conn) -> State:
     d = db.get_setting(conn, "runner_state") or {}
-    for k in ("last_auto_refresh", "last_photo_change"):
+    for k in ("last_auto_refresh", "last_photo_change", "manual_at"):
         if d.get(k):
             d[k] = datetime.fromisoformat(d[k])
     return State(**d)
@@ -131,13 +136,14 @@ def _load_state(conn) -> State:
 
 def _save_state(conn, s: State) -> None:
     d = asdict(s)
-    for k in ("last_auto_refresh", "last_photo_change"):
+    for k in ("last_auto_refresh", "last_photo_change", "manual_at"):
         if d[k]:
             d[k] = d[k].isoformat()
     db.set_setting(conn, "runner_state", d)
 
 
-DISPLAY_DEFAULTS = {"orientation": "portrait", "photo_interval_hours": 2, "show_date": False, "min_gap_minutes": 60}
+DISPLAY_DEFAULTS = {"orientation": "portrait", "photo_interval_hours": 2, "show_date": False, "min_gap_minutes": 60,
+                    "manual_hold_minutes": 60}  # 0 = keep a manual push until the next schedule slot
 
 
 def display_settings(conn) -> dict:
@@ -192,11 +198,12 @@ class Runner:
             ds = display_settings(self.conn)
             slots = load_slots(self.conn)
             state = _load_state(self.conn)
+            hold = timedelta(minutes=ds["manual_hold_minutes"]) if ds["manual_hold_minutes"] else None
             d = decide(now, slots, state, timedelta(hours=ds["photo_interval_hours"]),
-                       timedelta(minutes=ds["min_gap_minutes"]))
+                       timedelta(minutes=ds["min_gap_minutes"]), hold)
             key = active_slot(now, slots)[1]
-            if key != state.manual_until_slot_key:
-                state.manual_page = state.manual_until_slot_key = None
+            if state.manual_page and (key != state.manual_until_slot_key or d.page):
+                state.manual_page = state.manual_until_slot_key = state.manual_at = None
             if d.page:
                 await self._show(d.page, now, state, advance_photo=d.reason == "photo_rotate"
                                  or (d.reason == "slot_change" and d.page == "photo"))
@@ -215,6 +222,7 @@ class Runner:
                              and self.current_page() == "photo")
             state.manual_page = page
             state.manual_until_slot_key = active_slot(now, load_slots(self.conn))[1]
+            state.manual_at = now
             _save_state(self.conn, state)
 
     def current_page(self) -> str | None:

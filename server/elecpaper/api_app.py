@@ -57,6 +57,7 @@ class DisplaySettings(BaseModel):
     photo_interval_hours: float = Field(gt=0, le=48)
     show_date: bool
     min_gap_minutes: int = Field(ge=10, le=720)
+    manual_hold_minutes: int = Field(default=60, ge=0, le=1440)
 
 
 @router.get("/status")

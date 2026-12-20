@@ -434,6 +434,8 @@ async function settings() {
     <div class="list">
       <label class="switch-row"><span>自動刷新最短間隔</span>
         <select class="select" id="mg">${[30, 60, 90, 120, 180].map((m) => `<option value="${m}" ${s.min_gap_minutes == m ? "selected" : ""}>${m} 分鐘</option>`).join("")}</select></label>
+      <label class="switch-row"><span>手動推送後維持</span>
+        <select class="select" id="mh">${[[30, "30 分鐘"], [60, "1 小時"], [120, "2 小時"], [0, "到下一個排程時段"]].map(([m, l]) => `<option value="${m}" ${s.manual_hold_minutes == m ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <button class="row" id="test"><span class="main"><span class="title">顯示測試圖</span><br><span class="meta">檢查六種顏色和方向是否正確</span></span><span class="chev"></span></button>
     </div>
     <div class="actions" style="margin-top:28px"><button class="btn danger wide" id="logout">登出</button></div>
@@ -448,6 +450,7 @@ async function settings() {
   }));
   $("#pi").onchange = (e) => save({ photo_interval_hours: Number(e.target.value) });
   $("#mg").onchange = (e) => save({ min_gap_minutes: Number(e.target.value) });
+  $("#mh").onchange = (e) => save({ manual_hold_minutes: Number(e.target.value) });
   $("#sd").onchange = (e) => save({ show_date: e.target.checked });
   $("#test").onclick = () => push("test");
   $("#logout").onclick = async () => { await guard(() => api("/logout", { method: "POST" })); showLogin(); };
