@@ -49,3 +49,27 @@ async def test_build_stocks_page(renderer):
 async def test_build_stocks_page_empty(renderer):
     idx = await build(renderer, build_context([], {}, None, True, NOW), "landscape")
     assert idx.shape == (1600, 1200)
+
+
+def _many(n):
+    return [Quote("tw", f"{2300 + i}", f"股票{i}", 100 + i, 1, 1.0, "TWD", NOW) for i in range(n)]
+
+
+def test_many_symbols_use_card_grid(renderer):
+    html = renderer.env.get_template("stocks.html").render(
+        **build_context(_many(11), {}, 32.0, False, NOW), colors={}, fonts_url="", width=1200, height=1600, landscape=False)
+    assert 'class="rows grid' in html
+    assert html.count('class="card') == 11
+
+
+def test_few_symbols_use_list(renderer):
+    html = renderer.env.get_template("stocks.html").render(
+        **build_context(_many(4), {}, 32.0, False, NOW), colors={}, fonts_url="", width=1200, height=1600, landscape=False)
+    assert 'class="rows grid' not in html
+
+
+def test_tw_price_two_decimals(renderer):
+    html = renderer.env.get_template("stocks.html").render(
+        **build_context([Quote("tw", "3680", "家登", 377, 0, 0, "TWD", NOW)], {}, 32.0, False, NOW),
+        colors={}, fonts_url="", width=1200, height=1600, landscape=False)
+    assert "377.00" in html

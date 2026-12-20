@@ -19,6 +19,17 @@
   .chg { font-size: 34px; font-weight: 700; margin-top: 4px; }
   .red { color: var(--red); } .green { color: var(--green); } .black { color: var(--black); }
   .empty { font-size: 44px; margin-top: 120px; text-align: center; }
+  .rows.grid { display: grid; grid-template-columns: repeat({{ 3 if rows|length > 12 else 2 }}, 1fr);
+    grid-auto-rows: minmax(0, 1fr); gap: 18px; padding: 26px 0; min-height: 0; }
+  .card { border: 4px solid var(--black); border-radius: 20px; padding: 10px 22px 8px; overflow: hidden;
+    display: flex; flex-direction: column; justify-content: space-between; min-height: 0; }
+  .card .cn { font-size: {{ 28 if rows|length > 12 else 34 }}px; font-weight: 700; line-height: 1.2;
+    white-space: nowrap; overflow: hidden; }
+  .card .cn .code { font-size: 24px; margin-left: 8px; }
+  .card .cp { font-size: {{ 46 if rows|length > 12 else 56 }}px; font-weight: 700; line-height: 1.1; text-align: right; }
+  .card .cp small { font-size: 28px; }
+  .card .cc { display: flex; justify-content: space-between; font-size: {{ 24 if rows|length > 12 else 28 }}px; font-weight: 700; }
+  .card .ch { font-size: 22px; white-space: nowrap; overflow: hidden; }
   footer { padding: 36px 0 64px; border-top: 6px solid var(--black);
     display: flex; justify-content: space-between; align-items: flex-end; }
   footer .label { font-size: 30px; }
@@ -33,6 +44,19 @@
     <div>更新於 {{ updated.strftime("%H:%M") }}{% if stale %} <span class="stale">（資料延遲）</span>{% endif %}</div>
   </div>
 </header>
+{% if rows|length > 6 %}
+<section class="rows grid">
+{% for r in rows %}
+  <div class="card">
+    <div class="cn">{{ r.name }}{% if r.name != r.code %}<span class="code">{{ r.code }}</span>{% endif %}</div>
+    <div class="cp {{ r.color }}">{% if r.currency == "USD" %}<small>US$</small>{% endif %}{{ price(r.price, r.currency) }}</div>
+    <div class="cc {{ r.color }}"><span>{{ signed(r.change) }}</span><span>{{ "{:+.2f}".format(r.change_pct) }}%</span></div>
+    {% if r.quantity %}<div class="ch">持有 {{ "{:,g}".format(r.quantity) }} · 今日 <b class="{{ r.color }}">{{ money(r.today_pl_twd, True) }}</b></div>
+    {% elif r.market == "crypto" and r.price_twd %}<div class="ch">≈ {{ money(r.price_twd) }}</div>{% endif %}
+  </div>
+{% endfor %}
+</section>
+{% else %}
 <section class="rows">
 {% for r in rows %}
   <div class="row">
@@ -54,6 +78,7 @@
   <div class="empty">還沒有自選股，請在手機 app 新增</div>
 {% endfor %}
 </section>
+{% endif %}
 {% if has_holdings %}
 <footer>
   <div>
