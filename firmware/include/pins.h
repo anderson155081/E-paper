@@ -1,5 +1,6 @@
 #pragma once
-// Source: firmware/vendor/ESP32-133C02-IL Driver Development Board User Manual.pdf, pages 5-6.
+// Source: GoodDisplay "ESP32-133C02-IL Driver Development Board User Manual", pages 5-6
+// (download: https://www.good-display.com/companyfile/2213.html; keep a local copy in firmware/vendor/, not committed).
 #define PIN_EPD_MOSI   41  // p5 "EPD_MOSI-----IO41"
 #define PIN_EPD_MISO   40  // p5 "EPD_MISO-----IO40"
 #define PIN_EPD_SCK     9  // p6 "EPD_SCK-----IO9"

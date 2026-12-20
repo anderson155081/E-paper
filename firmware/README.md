@@ -1,7 +1,7 @@
 # 韌體
 
 - 板子：GoodDisplay ESP32-133C02（ESP32-S3 N16R8），面板 GDEP133C02（13.3" Spectra 6，1200×1600）
-- 腳位：`include/pins.h`（來源：`vendor/` 內的使用手冊 p5–6）
+- 腳位：`include/pins.h`（來源：[GoodDisplay 使用手冊](https://www.good-display.com/companyfile/2213.html) p5–6；手冊有版權，下載後放在 `vendor/`，不進 git）
 - 驅動：`src/epd13in3e.cpp`（初始化序列依 Waveshare 13.3" e-Paper (E) 同款面板）
 
 ## 實測（2026-12-20）
