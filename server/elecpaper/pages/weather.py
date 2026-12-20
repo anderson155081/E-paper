@@ -50,9 +50,10 @@ async def build(renderer: HtmlRenderer, weather: Weather | None, stocks_ctx: dic
 def sample(now: datetime) -> tuple[Weather, dict]:
     """Realistic data for previews and tests."""
     start = now.replace(minute=0, second=0, microsecond=0)
-    descs = ["多雲", "多雲", "陰短暫雨", "陰短暫雨", "陰", "多雲", "多雲時晴", "晴"]
-    hours = [Hour(start + timedelta(hours=3 * i), t, descs[i], p)
-             for i, (t, p) in enumerate(zip([14, 16, 17, 16, 15, 14, 13, 15], [10, 20, 60, 40, 20, 10, 10, 0]))]
+    descs = ["多雲"] * 3 + ["陰短暫雨"] * 3 + ["陰"] * 3 + ["多雲"] * 3
+    pops = [10] * 3 + [60] * 3 + [30] * 3 + [10] * 3
+    temps = [15, 16, 16, 17, 16, 16, 15, 15, 14, 14, 13, 13]
+    hours = [Hour(start + timedelta(hours=i), temps[i], descs[i], pops[i]) for i in range(12)]
     days = [Day(now.date() + timedelta(days=i), d, hi, lo, p) for i, (d, hi, lo, p) in enumerate([
         ("陰短暫雨", 17, 13, 60), ("多雲時晴", 19, 13, 10), ("晴時多雲", 21, 14, 0), ("晴時多雲", 22, 15, 0),
         ("多雲時陰", 20, 15, 20), ("陰時多雲短暫雨", 18, 14, 40), ("晴時多雲", 19, 13, 10)])]

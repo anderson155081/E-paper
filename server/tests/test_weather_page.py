@@ -28,6 +28,6 @@ def test_template_has_details_and_no_aqi(renderer):
     w, s = page.sample(NOW)
     html = renderer.env.get_template("weather.html").render(
         **page.context(w, s, NOW, "portrait", updated=NOW, stale=False), colors={}, fonts_url="", width=1200, height=1600)
-    for text in ("體感", "濕度", "東北風", "紫外線", "未來 24 小時", "一週"):
+    for text in ("體感", "濕度", "東北風", "紫外線", "未來 12 小時", "一週"):
         assert text in html
     assert "空氣品質" not in html

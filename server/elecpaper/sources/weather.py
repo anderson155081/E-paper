@@ -150,12 +150,13 @@ async def fetch_hsinchu(client: httpx.AsyncClient, api_key: str, now: datetime |
     sm_now = _during(summ, now) or summ[0][2]
     ws_now, wd_now = cur("風速"), cur("風向")
 
+    # Next 12 hours, hourly. Temperature is hourly in the dataset; weather and rain chance are
+    # 3-hourly, so each hour takes the values of the 3-hour period it falls in.
     start = now.replace(minute=0, second=0, microsecond=0)
-    start += timedelta(hours=(3 - start.hour % 3) % 3)
     temp_at = dict((at, t) for at, t in temps)
     hours = []
-    for i in range(8):
-        at = start + timedelta(hours=3 * i)
+    for i in range(12):
+        at = start + timedelta(hours=i)
         if at not in temp_at:
             break
         w = _during(wx, at)

@@ -43,22 +43,23 @@
   h2 { font-size: 32px; font-weight: 700; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: baseline; }
   h2 small { font-size: 24px; font-weight: 400; }
   .strip { display: grid; grid-template-columns: repeat({{ (w.hours|length) if w and w.hours else 1 }}, 1fr);
-    border: 4px solid var(--black); border-radius: 22px; padding: 16px 6px; }
+    border: 4px solid var(--black); border-radius: 22px; padding: 20px 4px; }
   .strip .c { text-align: center; }
   .strip .c + .c { border-left: 2px solid var(--black); }
-  .strip .t { font-size: 26px; }
-  .strip .wx { width: 70px; height: 70px; display: block; margin: 4px auto; }
-  .strip .deg { font-size: 38px; font-weight: 700; line-height: 1.1; }
-  .strip .pop { font-size: 24px; font-weight: 700; color: var(--blue); }
+  .strip .t { font-size: 26px; font-weight: 700; }
+  .strip .wx { width: 64px; height: 64px; display: block; margin: 8px auto; }
+  .strip .deg { font-size: 36px; font-weight: 700; line-height: 1.1; }
+  .strip .pop { font-size: 22px; font-weight: 700; color: var(--blue); margin-top: 4px; }
+  .strip .c.first .t { color: var(--white); background: var(--black); border-radius: 10px; margin: 0 6px; }
   .week { display: grid; grid-template-columns: repeat({{ (w.days|length) if w and w.days else 1 }}, 1fr);
     border: 4px solid var(--black); border-radius: 22px; padding: 16px 6px; }
   .week .c { text-align: center; }
   .week .c + .c { border-left: 2px solid var(--black); }
-  .week .d { font-size: 28px; font-weight: 700; }
-  .week .wx { width: 70px; height: 70px; display: block; margin: 2px auto; }
-  .week .hi { font-size: 34px; font-weight: 700; color: var(--red); line-height: 1.1; }
-  .week .lo { font-size: 30px; font-weight: 700; color: var(--blue); line-height: 1.1; }
-  .week .pop { font-size: 22px; margin-top: 2px; }
+  .week { border-width: 3px; padding: 10px 4px; }
+  .week .d { font-size: 24px; font-weight: 700; }
+  .week .wx { width: 48px; height: 48px; display: block; margin: 2px auto; }
+  .week .hl { font-size: 26px; font-weight: 700; white-space: nowrap; }
+  .week .hl .hi { color: var(--red); } .week .hl .lo { color: var(--blue); }
   .missing { font-size: 36px; line-height: 1.6; padding: 40px 0; }
 
   .ticker { margin-top: auto; border-top: 4px solid var(--black); padding-top: 16px;
@@ -69,8 +70,8 @@
   {% if landscape %}
   .cols { display: grid; grid-template-columns: 1.05fr 1fr; gap: 44px; flex: 1; min-height: 0; }
   .cols > div { display: flex; flex-direction: column; gap: 26px; }
-  .strip { grid-template-columns: repeat(4, 1fr); row-gap: 14px; }
-  .strip .c:nth-child(5) { border-left: 0; }
+  .strip { grid-template-columns: repeat(6, 1fr); row-gap: 14px; }
+  .strip .c:nth-child(7) { border-left: 0; }
   .strip .wx, .week .wx { width: 56px; height: 56px; }
   {% endif %}
 {% endblock %}
@@ -106,14 +107,14 @@
 
 {% if w.hours %}
 <section>
-  <h2>未來 24 小時 <small>每 3 小時</small></h2>
+  <h2>未來 12 小時 <small>降雨機率為 3 小時區間</small></h2>
   <div class="strip">
     {% for h in w.hours %}
-    <div class="c">
-      <div class="t">{{ h.time.strftime("%H") }}時</div>
+    <div class="c{% if loop.first %} first{% endif %}">
+      <div class="t">{{ "現在" if loop.first else h.time.strftime("%H") ~ "時" }}</div>
       {{ wx(icon_for(h.desc)) }}
       <div class="deg">{{ "%.0f"|format(h.temp) }}°</div>
-      <div class="pop">{% if h.pop is not none %}☂ {{ h.pop }}%{% endif %}</div>
+      <div class="pop">{% if h.pop is not none %}{{ h.pop }}%{% endif %}</div>
     </div>
     {% endfor %}
   </div>
@@ -122,15 +123,13 @@
 
 {% if w.days %}
 <section>
-  <h2>一週</h2>
+  <h2 style="font-size:28px;margin-bottom:10px">一週</h2>
   <div class="week">
     {% for d in w.days %}
     <div class="c">
       <div class="d">{{ day_label(d.date) }}</div>
       {{ wx(icon_for(d.desc)) }}
-      <div class="hi">{{ "%.0f"|format(d.t_max) }}°</div>
-      <div class="lo">{{ "%.0f"|format(d.t_min) }}°</div>
-      <div class="pop">{% if d.pop is not none %}☂ {{ d.pop }}%{% endif %}</div>
+      <div class="hl"><span class="hi">{{ "%.0f"|format(d.t_max) }}</span>/<span class="lo">{{ "%.0f"|format(d.t_min) }}</span></div>
     </div>
     {% endfor %}
   </div>

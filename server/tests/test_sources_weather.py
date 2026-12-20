@@ -36,14 +36,18 @@ async def test_current_conditions():
 
 
 @respx.mock
-async def test_hours_every_three_hours():
+async def test_hours_every_hour_for_twelve_hours():
     mock_cwa()
     async with httpx.AsyncClient() as c:
         w = await weather.fetch_hsinchu(c, "KEY", now=NOW)
-    assert len(w.hours) == 8
+    assert len(w.hours) == 12
     gaps = {(b.time - a.time).total_seconds() for a, b in zip(w.hours, w.hours[1:])}
-    assert gaps == {3 * 3600}
-    assert w.hours[0].time >= NOW.replace(minute=0)
+    assert gaps == {3600}
+    assert w.hours[0].time == NOW.replace(minute=0)
+    # weather and rain chance come from the 3-hour period containing each hour
+    assert w.hours[0].desc == "短暫雨" and w.hours[0].pop == 30      # 13:00 is in 12:00–15:00
+    assert w.hours[1].pop == 30                                      # 14:00 still in 12:00–15:00
+    assert w.hours[2].desc == "陰" and w.hours[2].pop == 20          # 15:00 starts the next period
     assert all(h.pop is None or 0 <= h.pop <= 100 for h in w.hours)
 
 
@@ -64,7 +68,7 @@ async def test_week_failure_still_returns_today():
     mock_cwa(week_status=500)
     async with httpx.AsyncClient() as c:
         w = await weather.fetch_hsinchu(c, "KEY", now=NOW)
-    assert w.days == [] and w.uv is None and len(w.hours) == 8
+    assert w.days == [] and w.uv is None and len(w.hours) == 12
 
 
 async def test_weather_requires_key():
