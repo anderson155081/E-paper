@@ -82,7 +82,11 @@ def active_slot(now: datetime, slots: list[Slot]) -> tuple[str, str]:
                 return s.page, f"{s.page}@{start.isoformat()}"
             if end <= now and (last_end is None or end > last_end):
                 last_end = end
-    return "photo", f"photo@{last_end.isoformat() if last_end else 'start'}"
+    if last_end is None or last_end.date() < now.date():
+        # No slot ended today (e.g. no slots at all): treat midnight as a boundary so a
+        # "hold until the next slot" push can't last forever.
+        return "photo", f"photo@{now.date().isoformat()}"
+    return "photo", f"photo@{last_end.isoformat()}"
 
 
 def decide(now: datetime, slots: list[Slot], state: State,

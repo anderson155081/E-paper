@@ -132,3 +132,11 @@ async def test_runner_keeps_hold_through_manual_refresh(app, renderer, settings)
     assert d == Decision("weather", "manual_refresh")
     st = _load_state(app.state.conn)
     assert st.manual_page == "weather" and app.state.store.current().page == "weather"
+
+
+def test_no_slots_hold_until_next_slot_ends_at_midnight():
+    key = active_slot(at(16, 0, 20), [])[1]
+    s = State(last_auto_refresh=at(16, 0, 20), last_slot_key=key, manual_page="stocks",
+              manual_until_slot_key=key, manual_at=at(16, 0, 20), last_photo_change=at(15, 0, 20))
+    assert active_slot(at(23, 59, 20), [])[1] == key
+    assert decide(at(0, 1, 21), [], s, manual_hold=None) == Decision("photo", "slot_change")
