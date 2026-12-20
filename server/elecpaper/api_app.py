@@ -24,6 +24,11 @@ class Order(BaseModel):
     ids: list[int]
 
 
+class Focus(BaseModel):
+    focus_x: float = Field(ge=0, le=1)
+    focus_y: float = Field(ge=0, le=1)
+
+
 class Symbol(BaseModel):
     market: Literal["tw", "us", "crypto"]
     code: str = Field(min_length=1, max_length=12)
@@ -103,7 +108,7 @@ async def upload(request: Request, files: list[UploadFile]) -> dict:
     for f in files:
         try:
             added.append(await asyncio.to_thread(photos.add, st.conn, st.settings.data_dir, await f.read(),
-                                                 f.filename or "photo"))
+                                                 f.filename or "photo", display_settings(st.conn)["orientation"]))
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
     return {"added": added}
@@ -124,7 +129,25 @@ def photo_preview(request: Request, photo_id: int) -> Response:
     p = request.app.state.settings.data_dir / "photos" / f"{photo_id}.preview.png"
     if not p.exists():
         raise HTTPException(404, "找不到這張照片")
-    return Response(p.read_bytes(), media_type="image/png", headers={"Cache-Control": "max-age=86400"})
+    return Response(p.read_bytes(), media_type="image/png", headers={"Cache-Control": "no-cache"})
+
+
+@router.get("/photos/{photo_id}/image.jpg")
+def photo_image(request: Request, photo_id: int) -> Response:
+    p = photos.path(request.app.state.settings.data_dir, photo_id)
+    if not p.exists():
+        raise HTTPException(404, "找不到這張照片")
+    return Response(p.read_bytes(), media_type="image/jpeg", headers={"Cache-Control": "max-age=86400"})
+
+
+@router.patch("/photos/{photo_id}", status_code=204)
+async def set_photo_focus(request: Request, photo_id: int, body: Focus) -> None:
+    st = request.app.state
+    try:
+        await asyncio.to_thread(photos.set_focus, st.conn, st.settings.data_dir, photo_id, body.focus_x,
+                                body.focus_y, display_settings(st.conn)["orientation"])
+    except KeyError:
+        raise HTTPException(404, "找不到這張照片") from None
 
 
 @router.post("/photos/{photo_id}/push", status_code=202)

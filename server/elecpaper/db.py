@@ -6,7 +6,8 @@ from typing import Any
 
 SCHEMA = """
 create table if not exists settings(key text primary key, value text);
-create table if not exists photos(id integer primary key, filename text, sort integer, created_at text);
+create table if not exists photos(id integer primary key, filename text, sort integer, created_at text,
+  focus_x real default 0.5, focus_y real default 0.5);
 create table if not exists symbols(id integer primary key,
   market text check(market in ('tw','us','crypto')), code text, name text,
   quantity real default 0, sort integer);
@@ -20,7 +21,16 @@ def connect(path: Path) -> sqlite3.Connection:
     conn = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
+    _migrate(conn)
     return conn
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    """Add columns introduced after a database was first created."""
+    cols = {r[1] for r in conn.execute("pragma table_info(photos)")}
+    for col in ("focus_x", "focus_y"):
+        if col not in cols:
+            conn.execute(f"alter table photos add column {col} real default 0.5")
 
 
 @contextmanager

@@ -82,3 +82,25 @@ def test_settings_roundtrip(app_client):
     assert app_client.put("/api/app/settings", json=s).status_code == 204
     assert app_client.get("/api/app/settings").json()["orientation"] == "landscape"
     assert app_client.put("/api/app/settings", json={**s, "orientation": "sideways"}).status_code == 422
+
+
+def test_photo_focus_api(app_client):
+    from test_photo_focus import wide_red_left_blue_right
+    pid = app_client.post("/api/app/photos", files=[("files", ("w.jpg", wide_red_left_blue_right(), "image/jpeg"))]).json()["added"][0]
+    assert app_client.get(f"/api/app/photos/{pid}/image.jpg").headers["content-type"] == "image/jpeg"
+    r = app_client.patch(f"/api/app/photos/{pid}", json={"focus_x": 0.1, "focus_y": 0.5})
+    assert r.status_code == 204
+    assert app_client.get("/api/app/photos").json()[0]["focus_x"] == 0.1
+    assert app_client.patch(f"/api/app/photos/{pid}", json={"focus_x": 2, "focus_y": 0.5}).status_code == 422
+    assert app_client.patch("/api/app/photos/999", json={"focus_x": 0.5, "focus_y": 0.5}).status_code == 404
+
+
+def test_photo_on_wall_uses_focus(app_client, app):
+    from test_photo_focus import wide_red_left_blue_right
+    import numpy as np
+    pid = app_client.post("/api/app/photos", files=[("files", ("w.jpg", wide_red_left_blue_right(), "image/jpeg"))]).json()["added"][0]
+    app_client.patch(f"/api/app/photos/{pid}", json={"focus_x": 0.0, "focus_y": 0.5})
+    app_client.post(f"/api/app/photos/{pid}/push")
+    data = np.frombuffer(app.state.store.current().data, np.uint8)
+    hi = data >> 4                       # left pixel of each byte
+    assert (hi == 3).mean() > 0.8        # mostly red (index 3) = left half of the photo

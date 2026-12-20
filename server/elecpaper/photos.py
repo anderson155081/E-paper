@@ -21,7 +21,13 @@ def _dir(data_dir: Path) -> Path:
     return d
 
 
-def add(conn: sqlite3.Connection, data_dir: Path, upload: bytes, filename: str) -> int:
+def _write_preview(d: Path, pid: int, focus: tuple[float, float], orientation: str) -> None:
+    (d / f"{pid}.preview.png").write_bytes(
+        preview_png(photo_page.build(d / f"{pid}.jpg", orientation, False, datetime.now(TZ).date(), focus)))
+
+
+def add(conn: sqlite3.Connection, data_dir: Path, upload: bytes, filename: str,
+        orientation: str = "portrait") -> int:
     try:
         img = Image.open(io.BytesIO(upload))
         img.load()
@@ -34,9 +40,23 @@ def add(conn: sqlite3.Connection, data_dir: Path, upload: bytes, filename: str) 
                        (filename, sort, datetime.now(TZ).isoformat())).lastrowid
     d = _dir(data_dir)
     img.save(d / f"{pid}.jpg", "JPEG", quality=92)
-    (d / f"{pid}.preview.png").write_bytes(
-        preview_png(photo_page.build(d / f"{pid}.jpg", "portrait", False, datetime.now(TZ).date())))
+    _write_preview(d, pid, (0.5, 0.5), orientation)
     return pid
+
+
+def focus(conn: sqlite3.Connection, photo_id: int) -> tuple[float, float]:
+    row = conn.execute("select focus_x, focus_y from photos where id=?", (photo_id,)).fetchone()
+    if row is None:
+        raise KeyError(photo_id)
+    return (row[0] if row[0] is not None else 0.5, row[1] if row[1] is not None else 0.5)
+
+
+def set_focus(conn: sqlite3.Connection, data_dir: Path, photo_id: int, fx: float, fy: float,
+              orientation: str) -> None:
+    focus(conn, photo_id)  # raises KeyError for an unknown photo
+    fx, fy = (min(1.0, max(0.0, float(v))) for v in (fx, fy))
+    conn.execute("update photos set focus_x=?, focus_y=? where id=?", (fx, fy, photo_id))
+    _write_preview(_dir(data_dir), photo_id, (fx, fy), orientation)
 
 
 def path(data_dir: Path, photo_id: int) -> Path:
@@ -55,7 +75,8 @@ def reorder(conn: sqlite3.Connection, ids: list[int]) -> None:
 
 
 def list(conn: sqlite3.Connection) -> list[dict]:  # noqa: A001 - name fixed by plan interface
-    return [dict(r) for r in conn.execute("select id, filename, sort, created_at from photos order by sort, id")]
+    return [dict(r) for r in conn.execute(
+        "select id, filename, sort, created_at, focus_x, focus_y from photos order by sort, id")]
 
 
 def next_id(conn: sqlite3.Connection, current_id: int | None) -> int | None:

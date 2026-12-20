@@ -179,7 +179,7 @@ class Runner:
                 state.current_photo = pid
                 state.last_photo_change = now
                 return await asyncio.to_thread(photo_page.build, photos.path(self.settings.data_dir, pid),
-                                               orient, ds["show_date"], now.date())
+                                               orient, ds["show_date"], now.date(), photos.focus(self.conn, pid))
             if page == "weather":
                 w, updated, stale = await weather_data(self.settings, client)
                 s = await stocks_context(self.conn, self.settings, client, now)

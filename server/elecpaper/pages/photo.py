@@ -14,9 +14,11 @@ def date_label(d: date) -> str:
     return f"{d.month}月{d.day}日 週{WEEKDAYS[d.weekday()]}"
 
 
-def build(photo_path: Path, orientation: str, show_date: bool, today: date) -> np.ndarray:
+def build(photo_path: Path, orientation: str, show_date: bool, today: date,
+          focus: tuple[float, float] = (0.5, 0.5)) -> np.ndarray:
+    """focus: which part of the photo to keep when cropping, 0–1 from left/top (like CSS object-position)."""
     size = (1600, 1200) if orientation == "landscape" else (1200, 1600)
-    img = ImageOps.fit(Image.open(photo_path).convert("RGB"), size, Image.Resampling.LANCZOS)
+    img = ImageOps.fit(Image.open(photo_path).convert("RGB"), size, Image.Resampling.LANCZOS, centering=focus)
     img = ImageEnhance.Contrast(ImageEnhance.Color(img).enhance(1.2)).enhance(1.1)
     idx = quantize_dither(to_native(img, orientation))
     if not show_date:

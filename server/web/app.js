@@ -187,8 +187,11 @@ async function photos() {
     </header>
     <div id="pgrid"></div>`;
   $("#add").onclick = () => $("#file").click();
+  const s = await guard(() => api("/settings"));
+  if (s) orientation = s.orientation;
   await drawPhotos();
 }
+let previewVersion = Date.now();
 async function drawPhotos(busy = 0) {
   const list = await guard(() => api("/photos"));
   if (!list) return;
@@ -201,7 +204,7 @@ async function drawPhotos(busy = 0) {
   g.className = "grid";
   g.innerHTML = Array.from({ length: busy }, () => `<div class="ph busy">轉換中…</div>`).join("") +
     list.map((p) => `<button class="ph" data-id="${p.id}" aria-label="${esc(p.filename)}">
-      <img loading="lazy" src="/api/app/photos/${p.id}/preview.png" alt="">
+      <img loading="lazy" src="/api/app/photos/${p.id}/preview.png?v=${previewVersion}" alt="">
     </button>`).join("");
   g.querySelectorAll(".ph[data-id]").forEach((b) => (b.onclick = () => photoSheet(Number(b.dataset.id), list)));
 }
@@ -219,9 +222,10 @@ function photoSheet(id, list) {
   const i = list.findIndex((p) => p.id === id);
   openSheet(`
     <h3>照片</h3>
-    <div class="big-preview"><img src="/api/app/photos/${id}/preview.png" alt="六色轉換後的預覽"></div>
+    <div class="big-preview"><img src="/api/app/photos/${id}/preview.png?v=${previewVersion}" alt="六色轉換後的預覽"></div>
     <div class="actions">
       <button class="btn blue wide" data-a="push">推送到牆上</button>
+      <button class="btn ghost wide" data-a="focus">調整顯示範圍</button>
       <div class="two">
         <button class="btn ghost" data-a="up" ${i === 0 ? "disabled" : ""}>往前移</button>
         <button class="btn ghost" data-a="down" ${i === list.length - 1 ? "disabled" : ""}>往後移</button>
@@ -230,6 +234,7 @@ function photoSheet(id, list) {
     </div>`, (s) => {
     s.querySelectorAll("[data-a]").forEach((b) => (b.onclick = async () => {
       const a = b.dataset.a;
+      if (a === "focus") { focusEditor(list[i]); return; }
       if (a === "push") {
         await guard(async () => { await api(`/photos/${id}/push`, { method: "POST" }); toast("已推送，牆面會在 30 秒內開始刷新"); });
         closeSheet(); return;
@@ -244,6 +249,70 @@ function photoSheet(id, list) {
       }
       closeSheet(); drawPhotos();
     }));
+  });
+}
+
+// Drag the photo inside a wall-shaped window to choose which part shows when it's cropped.
+// focus_x / focus_y (0–1) behave exactly like CSS object-position, which is how the server crops.
+function focusEditor(p) {
+  let fx = p.focus_x ?? 0.5, fy = p.focus_y ?? 0.5, axis = "x", over = 0;
+  const land = orientation === "landscape";
+  openSheet(`
+    <h3>調整顯示範圍</h3>
+    <p class="sub" id="fhint" style="color:var(--muted);margin:-8px 0 14px">拖曳照片，選擇牆上要顯示的部分</p>
+    <div class="crop${land ? " land" : ""}" id="crop"><img id="cimg" src="/api/app/photos/${p.id}/image.jpg" alt="" draggable="false"></div>
+    <div class="nudge">
+      <button class="btn ghost" data-n="-1" aria-label="往前移">◀</button>
+      <button class="btn ghost" data-n="0">置中</button>
+      <button class="btn ghost" data-n="1" aria-label="往後移">▶</button>
+    </div>
+    <div class="actions">
+      <button class="btn blue wide" id="fpush">儲存並推送到牆上</button>
+      <button class="btn ghost wide" id="fsave">儲存</button>
+    </div>`, (sh) => {
+    const crop = $("#crop"), img = $("#cimg");
+    const apply = () => { img.style.objectPosition = `${fx * 100}% ${fy * 100}%`; };
+    const clamp = (v) => Math.min(1, Math.max(0, v));
+    img.onload = () => {
+      const cw = crop.clientWidth, ch = crop.clientHeight, s = Math.max(cw / img.naturalWidth, ch / img.naturalHeight);
+      const ox = img.naturalWidth * s - cw, oy = img.naturalHeight * s - ch;
+      axis = ox >= oy ? "x" : "y"; over = Math.max(ox, oy);
+      if (over < 2) $("#fhint").textContent = "這張照片的比例跟牆面一樣，不需要調整";
+      else if (axis === "y") {
+        $("#fhint").textContent = "上下拖曳照片，選擇牆上要顯示的部分";
+        sh.querySelector('[data-n="-1"]').textContent = "▲"; sh.querySelector('[data-n="1"]').textContent = "▼";
+      }
+      apply();
+    };
+    let start = null;
+    crop.onpointerdown = (e) => { if (over < 2) return; crop.setPointerCapture(e.pointerId); crop.classList.add("dragging");
+      start = { x: e.clientX, y: e.clientY, fx, fy }; };
+    crop.onpointermove = (e) => {
+      if (!start) return;
+      if (axis === "x") fx = clamp(start.fx - (e.clientX - start.x) / over);
+      else fy = clamp(start.fy - (e.clientY - start.y) / over);
+      apply();
+    };
+    crop.onpointerup = crop.onpointercancel = () => { start = null; crop.classList.remove("dragging"); };
+    sh.querySelectorAll("[data-n]").forEach((b) => (b.onclick = () => {
+      const n = Number(b.dataset.n);
+      if (n === 0) { fx = 0.5; fy = 0.5; }
+      else if (axis === "x") fx = clamp(fx + n * 0.1); else fy = clamp(fy + n * 0.1);
+      apply();
+    }));
+    const save = async (andPush) => {
+      const ok = await guard(async () => {
+        await api(`/photos/${p.id}`, { method: "PATCH", body: { focus_x: fx, focus_y: fy } });
+        if (andPush) await api(`/photos/${p.id}/push`, { method: "POST" });
+        return true;
+      });
+      if (!ok) return;
+      previewVersion = Date.now();
+      toast(andPush ? "已儲存並推送，牆面會在 30 秒內開始刷新" : "已儲存顯示範圍");
+      closeSheet(); drawPhotos();
+    };
+    $("#fsave").onclick = () => save(false);
+    $("#fpush").onclick = () => save(true);
   });
 }
 
