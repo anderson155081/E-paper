@@ -31,6 +31,7 @@ void net_begin() {
   while (WiFi.status() != WL_CONNECTED && millis() - t < 20000) delay(250);
   Serial.printf("wifi: %s ip=%s rssi=%d\n", WiFi.status() == WL_CONNECTED ? "connected" : "FAILED",
                 WiFi.localIP().toString().c_str(), WiFi.RSSI());
+  delay(1000);  // first requests right after association often time out
   MDNS.begin("elec-paper");
   if (!scratch) scratch = (uint8_t*)ps_malloc(EPD_FRAME_BYTES);
 }
@@ -54,6 +55,7 @@ FetchResult fetch_frame(uint8_t* buf, char* hash_inout, uint32_t* next_poll_s) {
   const char* keys[] = {"X-Frame-Hash", "X-Next-Poll"};
   http.collectHeaders(keys, 2);
   http.begin(base_url + "/api/device/frame?have=" + hash_inout);
+  uint32_t t = millis();
   int code = http.GET();
   if (http.hasHeader("X-Next-Poll")) *next_poll_s = http.header("X-Next-Poll").toInt();
   if (code == 304 || code == 204) { http.end(); return FetchResult::Unchanged; }
@@ -84,7 +86,7 @@ FetchResult fetch_frame(uint8_t* buf, char* hash_inout, uint32_t* next_poll_s) {
   memcpy(buf, scratch, EPD_FRAME_BYTES);
   strncpy(hash_inout, hash.c_str(), 16);
   hash_inout[16] = 0;
-  Serial.printf("frame: 200 %u bytes hash=%s\n", (unsigned)got, hash_inout);
+  Serial.printf("frame: 200 %u bytes in %lu ms hash=%s\n", (unsigned)got, millis() - t, hash_inout);
   return FetchResult::NewFrame;
 }
 
