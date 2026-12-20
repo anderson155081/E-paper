@@ -10,12 +10,15 @@ const MARKETS = { tw: "台股", us: "美股", crypto: "加密貨幣" };
 const DAY = "一二三四五六日";
 
 /* ---------------- api ---------------- */
+class AuthError extends Error { constructor() { super("請先登入"); } }
+
 async function api(path, opts = {}) {
   const init = { ...opts, headers: { ...(opts.body && !(opts.body instanceof FormData) ? { "content-type": "application/json" } : {}), ...opts.headers } };
   if (init.body && !(init.body instanceof FormData) && typeof init.body !== "string") init.body = JSON.stringify(init.body);
   let r;
   try { r = await fetch("/api/app" + path, init); }
-  catch { throw new Error("連不上伺服器，請確認 Mac 有開著、手機和 Mac 在同一個 WiFi"); }
+  catch { throw new Error("連不上伺服器，請確認網路連線，或伺服器是否開著"); }
+  if (r.status === 401 && path !== "/login") { showLogin(); throw new AuthError(); }
   if (!r.ok) {
     let msg = `發生錯誤（${r.status}）`;
     try { const j = await r.json(); if (typeof j.detail === "string") msg = j.detail; else if (j.detail?.[0]?.msg) msg = j.detail[0].msg.replace(/^Value error, /, ""); } catch {}
@@ -51,12 +54,13 @@ function ago(iso) {
   return `${Math.floor(s / 86400)} 天前`;
 }
 const fmt = (n) => Number(n).toLocaleString("zh-TW", { maximumFractionDigits: 4 });
-async function guard(fn) { try { return await fn(); } catch (e) { toast(e.message, true); } }
+async function guard(fn) { try { return await fn(); } catch (e) { if (!(e instanceof AuthError)) toast(e.message, true); } }
 
 /* ---------------- router ---------------- */
 const screens = { wall, photos, stocks, schedule, settings };
 let current = "wall", pollTimer;
 function go(tab) {
+  document.body.classList.remove("locked");
   current = tab;
   clearInterval(pollTimer);
   document.querySelectorAll(".tab").forEach((b) => b.setAttribute("aria-current", b.dataset.tab === tab ? "page" : "false"));
@@ -65,6 +69,40 @@ function go(tab) {
   screens[tab]();
 }
 document.querySelectorAll(".tab").forEach((b) => (b.onclick = () => go(b.dataset.tab)));
+
+/* ---------------- 登入 ---------------- */
+function showLogin() {
+  if (document.body.classList.contains("locked")) return;
+  clearInterval(pollTimer);
+  closeSheet();
+  document.body.classList.add("locked");
+  const back = current;
+  view.innerHTML = `
+    <form class="login" id="login" autocomplete="on">
+      <img src="icon.png" alt="" class="login-icon">
+      <h1>牆面</h1>
+      <p class="sub">輸入密碼來控制牆上的電子紙</p>
+      <input type="text" name="username" value="elec-paper" autocomplete="username" hidden>
+      <label class="field"><span>密碼</span>
+        <input class="input" type="password" id="pw" name="password" autocomplete="current-password" required></label>
+      <p class="login-err" id="login-err" role="alert"></p>
+      <button class="btn blue wide" id="login-btn">登入</button>
+      <p class="hint">密碼在伺服器的 server/.env 裡（APP_PASSWORD）</p>
+    </form>`;
+  $("#pw").focus();
+  $("#login").onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = $("#login-btn"); btn.disabled = true; $("#login-err").textContent = "";
+    try {
+      await api("/login", { method: "POST", body: { password: $("#pw").value } });
+      go(screens[back] ? back : "wall");
+    } catch (err) {
+      $("#login-err").textContent = err.message;
+      $("#pw").select();
+    }
+    btn.disabled = false;
+  };
+}
 
 /* ---------------- 牆面 ---------------- */
 let orientation = "portrait", lastHash = null, pendingSince = 0;
@@ -398,7 +436,8 @@ async function settings() {
         <select class="select" id="mg">${[30, 60, 90, 120, 180].map((m) => `<option value="${m}" ${s.min_gap_minutes == m ? "selected" : ""}>${m} 分鐘</option>`).join("")}</select></label>
       <button class="row" id="test"><span class="main"><span class="title">顯示測試圖</span><br><span class="meta">檢查六種顏色和方向是否正確</span></span><span class="chev"></span></button>
     </div>
-    <p class="sub" style="color:var(--muted);font-size:13px;margin-top:22px;text-align:center">伺服器 ${esc(location.host)}</p>`;
+    <div class="actions" style="margin-top:28px"><button class="btn danger wide" id="logout">登出</button></div>
+    <p class="sub" style="color:var(--muted);font-size:13px;margin-top:18px;text-align:center">伺服器 ${esc(location.host)}</p>`;
   const save = async (patch) => {
     Object.assign(s, patch);
     if (await guard(() => api("/settings", { method: "PUT", body: s })) !== undefined) toast("已儲存，下次刷新時套用");
@@ -411,6 +450,7 @@ async function settings() {
   $("#mg").onchange = (e) => save({ min_gap_minutes: Number(e.target.value) });
   $("#sd").onchange = (e) => save({ show_date: e.target.checked });
   $("#test").onclick = () => push("test");
+  $("#logout").onclick = async () => { await guard(() => api("/logout", { method: "POST" })); showLogin(); };
 }
 
 /* ---------------- boot ---------------- */
