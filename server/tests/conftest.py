@@ -7,9 +7,12 @@ from elecpaper.frames import FrameStore
 from elecpaper.main import create_app
 
 
+SECRETS = dict(app_password="pw", device_token="tok", session_secret="s" * 32)
+
+
 @pytest.fixture
 def settings(tmp_path):
-    return Settings(data_dir=tmp_path, cwa_api_key="")
+    return Settings(_env_file=None, data_dir=tmp_path, cwa_api_key="", **SECRETS)
 
 
 @pytest.fixture
@@ -17,8 +20,21 @@ def app(settings):
     return create_app(settings, start_background=False)
 
 
+def login(c: TestClient) -> TestClient:
+    """Log the phone app in and give the client the board's device token."""
+    c.headers["Authorization"] = "Bearer tok"
+    assert c.post("/api/app/login", json={"password": "pw"}).status_code == 204
+    return c
+
+
 @pytest.fixture
 def client(app):
+    with TestClient(app) as c:
+        yield login(c)
+
+
+@pytest.fixture
+def anon(app):
     with TestClient(app) as c:
         yield c
 
@@ -79,4 +95,4 @@ async def renderer():
 
 @pytest.fixture
 def settings_obj(tmp_path):
-    return Settings(data_dir=tmp_path, cwa_api_key="")
+    return Settings(_env_file=None, data_dir=tmp_path, cwa_api_key="", **SECRETS)

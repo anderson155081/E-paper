@@ -13,8 +13,9 @@ def app_client(app, renderer, settings):
     from elecpaper.scheduler import Runner
     app.state.runner = Runner(app.state.conn, app.state.store, renderer, settings, fetch=False)
     app.state.on_button = app.state.runner.on_button
+    from conftest import login
     with TestClient(app) as c:
-        yield c
+        yield login(c)
 
 
 def test_status_offline_then_online(app_client, app):
