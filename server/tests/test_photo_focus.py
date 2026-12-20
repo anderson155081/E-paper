@@ -65,3 +65,19 @@ def test_old_database_gets_focus_columns(tmp_path):
     conn = db.connect(path)
     row = conn.execute("select focus_x, focus_y from photos").fetchone()
     assert tuple(row) == (0.5, 0.5)
+
+
+def test_version_changes_when_an_id_is_reused(db_conn, tmp_path):
+    pid = photos.add(db_conn, tmp_path, make_jpeg(300, 200, color=(255, 0, 0)), "a.jpg")
+    v1 = photos.list(db_conn)[0]["version"]
+    photos.delete(db_conn, tmp_path, pid)
+    pid2 = photos.add(db_conn, tmp_path, make_jpeg(300, 200, color=(0, 0, 255)), "b.jpg")
+    assert pid2 == pid                              # sqlite reuses the id…
+    assert photos.list(db_conn)[0]["version"] != v1  # …so URLs must carry a version
+
+
+def test_version_changes_after_focus(db_conn, tmp_path):
+    pid = photos.add(db_conn, tmp_path, wide_red_left_blue_right(), "w.jpg")
+    v1 = photos.list(db_conn)[0]["version"]
+    photos.set_focus(db_conn, tmp_path, pid, 0.0, 0.5, "portrait")
+    assert photos.list(db_conn)[0]["version"] != v1

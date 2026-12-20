@@ -191,7 +191,6 @@ async function photos() {
   if (s) orientation = s.orientation;
   await drawPhotos();
 }
-let previewVersion = Date.now();
 async function drawPhotos(busy = 0) {
   const list = await guard(() => api("/photos"));
   if (!list) return;
@@ -204,7 +203,7 @@ async function drawPhotos(busy = 0) {
   g.className = "grid";
   g.innerHTML = Array.from({ length: busy }, () => `<div class="ph busy">轉換中…</div>`).join("") +
     list.map((p) => `<button class="ph" data-id="${p.id}" aria-label="${esc(p.filename)}">
-      <img loading="lazy" src="/api/app/photos/${p.id}/preview.png?v=${previewVersion}" alt="">
+      <img loading="lazy" src="/api/app/photos/${p.id}/preview.png?v=${p.version}" alt="">
     </button>`).join("");
   g.querySelectorAll(".ph[data-id]").forEach((b) => (b.onclick = () => photoSheet(Number(b.dataset.id), list)));
 }
@@ -222,7 +221,7 @@ function photoSheet(id, list) {
   const i = list.findIndex((p) => p.id === id);
   openSheet(`
     <h3>照片</h3>
-    <div class="big-preview"><img src="/api/app/photos/${id}/preview.png?v=${previewVersion}" alt="六色轉換後的預覽"></div>
+    <div class="big-preview"><img src="/api/app/photos/${id}/preview.png?v=${list[i].version}" alt="六色轉換後的預覽"></div>
     <div class="actions">
       <button class="btn blue wide" data-a="push">推送到牆上</button>
       <button class="btn ghost wide" data-a="focus">調整顯示範圍</button>
@@ -260,7 +259,7 @@ function focusEditor(p) {
   openSheet(`
     <h3>調整顯示範圍</h3>
     <p class="sub" id="fhint" style="color:var(--muted);margin:-8px 0 14px">拖曳照片，選擇牆上要顯示的部分</p>
-    <div class="crop${land ? " land" : ""}" id="crop"><img id="cimg" src="/api/app/photos/${p.id}/image.jpg" alt="" draggable="false"></div>
+    <div class="crop${land ? " land" : ""}" id="crop"><img id="cimg" src="/api/app/photos/${p.id}/image.jpg?v=${p.version}" alt="" draggable="false"></div>
     <div class="nudge">
       <button class="btn ghost" data-n="-1" aria-label="往前移">◀</button>
       <button class="btn ghost" data-n="0">置中</button>
@@ -307,7 +306,6 @@ function focusEditor(p) {
         return true;
       });
       if (!ok) return;
-      previewVersion = Date.now();
       toast(andPush ? "已儲存並推送，牆面會在 30 秒內開始刷新" : "已儲存顯示範圍");
       closeSheet(); drawPhotos();
     };

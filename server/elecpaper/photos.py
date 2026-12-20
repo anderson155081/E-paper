@@ -1,4 +1,5 @@
 """Photo uploads: normalise, store, preview, and rotation order."""
+import hashlib
 import io
 import sqlite3
 from datetime import datetime
@@ -75,8 +76,13 @@ def reorder(conn: sqlite3.Connection, ids: list[int]) -> None:
 
 
 def list(conn: sqlite3.Connection) -> list[dict]:  # noqa: A001 - name fixed by plan interface
-    return [dict(r) for r in conn.execute(
+    rows = [dict(r) for r in conn.execute(
         "select id, filename, sort, created_at, focus_x, focus_y from photos order by sort, id")]
+    for r in rows:
+        # Changes whenever the picture or its crop changes (ids can be reused after a delete),
+        # so the app can put it in image URLs and never show a stale cached image.
+        r["version"] = hashlib.sha1(f"{r['created_at']}|{r['focus_x']}|{r['focus_y']}".encode()).hexdigest()[:10]
+    return rows
 
 
 def next_id(conn: sqlite3.Connection, current_id: int | None) -> int | None:
