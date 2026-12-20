@@ -28,16 +28,22 @@ def icon_for(desc: str) -> str:
     return "cloud"
 
 
-async def build(renderer: HtmlRenderer, weather: Weather | None, aqi: Aqi | None, stocks_ctx: dict | None,
-                now: datetime, orientation: str) -> np.ndarray:
-    size = (1600, 1200) if orientation == "landscape" else (1200, 1600)
-    ctx = {
+def context(weather: Weather | None, aqi: Aqi | None, stocks_ctx: dict | None, now: datetime,
+            orientation: str, updated: datetime | None = None, stale: bool = False) -> dict:
+    return {
         "w": weather, "a": aqi, "s": stocks_ctx, "now": now,
         "date_big": f"{now.month}月{now.day}日", "weekday": f"星期{WEEKDAYS[now.weekday()]}",
         "icon": icon_for(weather.desc) if weather else None,
         "aqi_color": aqi_color(aqi.aqi) if aqi else None,
         "landscape": orientation == "landscape",
+        "updated": updated, "stale": stale,
     }
+
+
+async def build(renderer: HtmlRenderer, weather: Weather | None, aqi: Aqi | None, stocks_ctx: dict | None,
+                now: datetime, orientation: str, updated: datetime | None = None, stale: bool = False) -> np.ndarray:
+    size = (1600, 1200) if orientation == "landscape" else (1200, 1600)
+    ctx = context(weather, aqi, stocks_ctx, now, orientation, updated, stale)
     img = await renderer.render("weather.html", ctx, size)
     return quantize_exact(to_native(img, orientation))
 

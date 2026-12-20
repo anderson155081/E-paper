@@ -21,4 +21,9 @@ async def _one(client: httpx.AsyncClient, code: str) -> Quote:
 
 
 async def fetch_quotes(client: httpx.AsyncClient, codes: list[str]) -> list[Quote]:
-    return list(await asyncio.gather(*(_one(client, c) for c in codes)))
+    """Quotes for the tickers that resolve; raises only if none do (so the cache keeps the last good set)."""
+    results = await asyncio.gather(*(_one(client, c) for c in codes), return_exceptions=True)
+    good = [r for r in results if isinstance(r, Quote)]
+    if codes and not good:
+        raise next(r for r in results if isinstance(r, BaseException))
+    return good

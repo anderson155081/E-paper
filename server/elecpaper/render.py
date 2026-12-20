@@ -43,6 +43,8 @@ class HtmlRenderer:
         async with self._lock:
             path = self._tmp / "page.html"
             path.write_text(html, encoding="utf-8")
+            if self._browser is None or not self._browser.is_connected():
+                self._browser = await self._pw.chromium.launch(args=["--font-render-hinting=none"])
             page = await self._browser.new_page(viewport={"width": size[0], "height": size[1]},
                                                 device_scale_factor=1)
             try:

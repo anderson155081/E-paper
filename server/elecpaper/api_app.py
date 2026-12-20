@@ -1,3 +1,4 @@
+import asyncio
 import json
 import re
 from datetime import datetime, time, timedelta
@@ -100,7 +101,8 @@ async def upload(request: Request, files: list[UploadFile]) -> dict:
     added = []
     for f in files:
         try:
-            added.append(photos.add(st.conn, st.settings.data_dir, await f.read(), f.filename or "photo"))
+            added.append(await asyncio.to_thread(photos.add, st.conn, st.settings.data_dir, await f.read(),
+                                                 f.filename or "photo"))
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
     return {"added": added}
@@ -138,11 +140,12 @@ def get_symbols(request: Request) -> list[dict]:
 @router.put("/symbols", status_code=204)
 def put_symbols(request: Request, body: list[Symbol]) -> None:
     conn = request.app.state.conn
-    conn.execute("delete from symbols")
-    for i, s in enumerate(body):
-        conn.execute("insert into symbols(market, code, name, quantity, sort) values(?,?,?,?,?)",
-                     (s.market, s.code.upper() if s.market != "tw" else s.code, s.name, s.quantity, i))
-    db.set_setting(conn, "symbols_seeded", True)
+    with db.transaction(conn):
+        conn.execute("delete from symbols")
+        for i, s in enumerate(body):
+            conn.execute("insert into symbols(market, code, name, quantity, sort) values(?,?,?,?,?)",
+                         (s.market, s.code.upper() if s.market != "tw" else s.code, s.name, s.quantity, i))
+        db.set_setting(conn, "symbols_seeded", True)
 
 
 @router.get("/schedule")

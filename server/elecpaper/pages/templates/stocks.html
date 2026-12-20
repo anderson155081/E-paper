@@ -46,6 +46,7 @@
     </div>
     <div class="right">
       <div class="price">{% if r.currency == "USD" %}<span style="font-size:36px">US$</span>{% endif %}{{ price(r.price, r.currency) }}</div>
+      {% if r.market == "crypto" and r.price_twd %}<div class="hold">≈ {{ money(r.price_twd) }}</div>{% endif %}
       <div class="chg {{ r.color }}">{{ signed(r.change) }}　{{ "{:+.2f}".format(r.change_pct) }}%</div>
     </div>
   </div>

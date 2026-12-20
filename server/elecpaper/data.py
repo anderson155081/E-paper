@@ -34,15 +34,19 @@ async def stocks_context(conn: sqlite3.Connection, settings: Settings, client: h
     syms = symbols(conn)
     by_market = {m: [s["code"] for s in syms if s["market"] == m] for m in ("tw", "us", "crypto")}
     stale = False
+    times: list[datetime] = []
 
     async def get(name, fn):
         nonlocal stale
         cache = _quotes_cache(name, settings.data_dir)
         if client is None:
-            v, _ = cache.last()
-            return v or []
-        v, _, st = await cache.get(fn)
+            v, at = cache.last()
+            st = True
+        else:
+            v, at, st = await cache.get(fn)
         stale |= st
+        if at:
+            times.append(at)
         return v or []
 
     tw = await get("q_tw", lambda: twse.fetch_quotes(client, by_market["tw"])) if by_market["tw"] else []
@@ -52,8 +56,7 @@ async def stocks_context(conn: sqlite3.Connection, settings: Settings, client: h
     if client is None:
         rate = rate_cache.last()[0]
     else:
-        rate, _, st = await rate_cache.get(lambda: fx.fetch_usd_twd(client))
-        stale |= st
+        rate, _, _ = await rate_cache.get(lambda: fx.fetch_usd_twd(client))
 
     found = {(q.market, q.code): q for q in [*tw, *usq, *btc]}
     names = {(s["market"], s["code"]): s["name"] for s in syms}
@@ -65,7 +68,9 @@ async def stocks_context(conn: sqlite3.Connection, settings: Settings, client: h
                 q.name = names[(q.market, q.code)]
             ordered.append(q)
     holdings = {(s["market"], s["code"]): s["quantity"] for s in syms}
-    return build_context(ordered, holdings, rate, stale, now)
+    # When any quote source failed, show the age of the oldest data actually on screen.
+    updated = min(times) if stale and times else now
+    return build_context(ordered, holdings, rate, stale, updated)
 
 
 async def _one(coro) -> list[Quote]:
@@ -73,10 +78,15 @@ async def _one(coro) -> list[Quote]:
 
 
 async def weather_and_aqi(settings: Settings, client: httpx.AsyncClient | None):
+    """(weather, aqi, updated, stale): updated is the oldest fetch time shown; stale if any source failed."""
     wc = Cached("weather", settings.data_dir, encode=lambda w: w.to_dict(), decode=weather.Weather.from_dict)
     ac = Cached("aqi", settings.data_dir, encode=lambda a: a.to_dict(), decode=aqi.Aqi.from_dict)
     if client is None:
-        return wc.last()[0], ac.last()[0]
-    w, _, _ = await wc.get(lambda: weather.fetch_hsinchu(client, settings.cwa_api_key))
-    a, _, _ = await ac.get(lambda: aqi.fetch_hsinchu(client, settings.moenv_api_key))
-    return w, a
+        (w, wat), (a, aat) = wc.last(), ac.last()
+        ws = as_ = True
+    else:
+        w, wat, ws = await wc.get(lambda: weather.fetch_hsinchu(client, settings.cwa_api_key))
+        a, aat, as_ = await ac.get(lambda: aqi.fetch_hsinchu(client, settings.moenv_api_key))
+    times = [t for t in (wat, aat) if t]
+    stale = (ws and w is not None) or (as_ and a is not None)
+    return w, a, (min(times) if times else None), stale

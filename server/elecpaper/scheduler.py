@@ -105,7 +105,7 @@ def decide(now: datetime, slots: list[Slot], state: State,
 
 def load_slots(conn: sqlite3.Connection) -> list[Slot]:
     rows = conn.execute("select start, end, weekdays, page from schedule order by id").fetchall()
-    if not rows:
+    if not rows and not db.get_setting(conn, "schedule_seeded"):
         save_slots(conn, DEFAULT_SLOTS)
         return [Slot(s.start, s.end, set(s.weekdays), s.page) for s in DEFAULT_SLOTS]
     return [Slot(time.fromisoformat(r["start"]), time.fromisoformat(r["end"]),
@@ -113,10 +113,12 @@ def load_slots(conn: sqlite3.Connection) -> list[Slot]:
 
 
 def save_slots(conn: sqlite3.Connection, slots: list[Slot]) -> None:
-    conn.execute("delete from schedule")
-    for s in slots:
-        conn.execute("insert into schedule(start, end, weekdays, page) values(?,?,?,?)",
-                     (s.start.strftime("%H:%M"), s.end.strftime("%H:%M"), json.dumps(sorted(s.weekdays)), s.page))
+    with db.transaction(conn):
+        conn.execute("delete from schedule")
+        for s in slots:
+            conn.execute("insert into schedule(start, end, weekdays, page) values(?,?,?,?)",
+                         (s.start.strftime("%H:%M"), s.end.strftime("%H:%M"), json.dumps(sorted(s.weekdays)), s.page))
+        db.set_setting(conn, "schedule_seeded", True)
 
 
 def _load_state(conn) -> State:
@@ -173,9 +175,9 @@ class Runner:
                 return await asyncio.to_thread(photo_page.build, photos.path(self.settings.data_dir, pid),
                                                orient, ds["show_date"], now.date())
             if page == "weather":
-                w, a = await weather_and_aqi(self.settings, client)
+                w, a, updated, stale = await weather_and_aqi(self.settings, client)
                 s = await stocks_context(self.conn, self.settings, client, now)
-                return await weather_page.build(self.renderer, w, a, s, now, orient)
+                return await weather_page.build(self.renderer, w, a, s, now, orient, updated, stale)
             if page == "stocks":
                 return await stocks_page.build(self.renderer, await stocks_context(self.conn, self.settings, client, now), orient)
             return quantize_exact(testpattern.build(orient))

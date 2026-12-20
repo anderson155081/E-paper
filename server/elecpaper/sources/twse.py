@@ -33,4 +33,6 @@ async def fetch_quotes(client: httpx.AsyncClient, codes: list[str]) -> list[Quot
         out.append(Quote("tw", m["c"], m.get("n", m["c"]), price, price - prev,
                          (price - prev) / prev * 100, "TWD",
                          datetime.fromtimestamp(ts, TZ) if ts else datetime.now(TZ)))
+    if not out:
+        raise ValueError("TWSE response contained no quotes")
     return out

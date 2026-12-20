@@ -6,6 +6,7 @@
     border-bottom: 6px solid var(--black); padding-bottom: 28px; }
   .date { font-size: 112px; font-weight: 700; line-height: 1; }
   .sub { font-size: 40px; text-align: right; line-height: 1.4; }
+  .sub .upd { font-size: 28px; }
   .hero { display: flex; align-items: center; justify-content: space-between; }
   .temp { font-size: 280px; font-weight: 700; line-height: .9; letter-spacing: -8px; }
   .temp sup { font-size: 120px; vertical-align: top; letter-spacing: 0; }
@@ -39,7 +40,7 @@
 {% block body %}
 <div class="head">
   <div class="date">{{ date_big }}</div>
-  <div class="sub">{{ weekday }}<br>新竹</div>
+  <div class="sub">{{ weekday }}　新竹{% if updated %}<br><span class="upd">更新於 {{ updated.strftime("%H:%M") }}{% if stale %} <b class="red">（資料延遲）</b>{% endif %}</span>{% endif %}</div>
 </div>
 
 {% if w %}

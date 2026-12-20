@@ -27,7 +27,8 @@ def build_context(quotes: list[Quote], holdings: dict[tuple[str, str], float], u
         rows.append({"name": q.name, "code": q.code, "market": q.market, "currency": q.currency,
                      "price": q.price, "change": q.change, "change_pct": q.change_pct,
                      "color": _color(q.change), "quantity": qty or None,
-                     "value_twd": value, "today_pl_twd": pl})
+                     "value_twd": value, "today_pl_twd": pl,
+                     "price_twd": q.price * usd_twd if q.currency == "USD" and usd_twd else None})
     fx_missing = usd_twd is None and any(q.currency == "USD" for q in quotes)
     return {"rows": rows, "total_value_twd": total_value, "total_today_pl_twd": total_pl,
             "total_color": _color(total_pl), "fx_missing": fx_missing, "usd_twd": usd_twd,

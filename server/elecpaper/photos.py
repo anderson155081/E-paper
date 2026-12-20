@@ -25,7 +25,7 @@ def add(conn: sqlite3.Connection, data_dir: Path, upload: bytes, filename: str) 
     try:
         img = Image.open(io.BytesIO(upload))
         img.load()
-    except (UnidentifiedImageError, OSError) as e:
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as e:
         raise ValueError("不支援的檔案格式") from e
     img = ImageOps.exif_transpose(img).convert("RGB")
     img.thumbnail((MAX_EDGE, MAX_EDGE), Image.Resampling.LANCZOS)

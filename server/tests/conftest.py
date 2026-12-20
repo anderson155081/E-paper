@@ -75,3 +75,8 @@ async def renderer():
     await r.start()
     yield r
     await r.stop()
+
+
+@pytest.fixture
+def settings_obj(tmp_path):
+    return Settings(data_dir=tmp_path, cwa_api_key="", moenv_api_key="")

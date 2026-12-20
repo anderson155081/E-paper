@@ -90,10 +90,12 @@ FetchResult fetch_frame(uint8_t* buf, char* hash_inout, uint32_t* next_poll_s) {
   return FetchResult::NewFrame;
 }
 
-static void post_json(const char* path, const String& body) {
+// The server answers a button press only after the new page is rendered (may take several
+// seconds), so the board's very next fetch gets the new frame instead of a stale 304.
+static void post_json(const char* path, const String& body, uint16_t timeout_ms = 5000) {
   if (!net_ensure()) return;
   HTTPClient http;
-  http.setTimeout(5000);
+  http.setTimeout(timeout_ms);
   http.begin(base_url + path);
   http.addHeader("Content-Type", "application/json");
   int code = http.POST(body);
@@ -117,4 +119,6 @@ void post_status(uint32_t last_refresh_ms) {
             ",\"last_refresh_ms\":" + last_refresh_ms + ",\"reset_reason\":\"" + reset_reason() + "\"}");
 }
 
-void post_button(const char* name) { post_json("/api/device/button", String("{\"button\":\"") + name + "\"}"); }
+void post_button(const char* name) {
+  post_json("/api/device/button", String("{\"button\":\"") + name + "\"}", 60000);
+}
