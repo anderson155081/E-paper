@@ -37,7 +37,8 @@
 
 ## 3. 限制與已知事實
 
-- Oracle Always Free：Ampere A1 ARM，總額度 4 OCPU / 24GB；本案用 **2 OCPU / 12GB**、Ubuntu 24.04（aarch64）、開機磁碟 50GB。
+- Oracle Always Free：Ampere A1 ARM，總額度 4 OCPU / 24GB；本案建議開滿 **4 OCPU / 24GB**（使用者之後可能在同一台放其他 app；額滿時先開小再調大）、Ubuntu 24.04（aarch64）、開機磁碟 100GB。
+- 目前 `setup.sh` 會覆寫 `/etc/caddy/Caddyfile`，假設主機只放電子紙；同一台要加其他網站時，需改成各站獨立設定檔（`import sites/*`）。
 - **閒置回收**：Always Free 帳號的主機若 7 天內 CPU、網路、記憶體使用率皆很低，會被回收。**決策：使用者把帳號升級為 Pay As You Go**（Always Free 資源仍免費、不會被回收），並設定預算警示（超過 1 美元寄信）。
 - 主機的家目錄區（home region）註冊後不能改；建議大阪或東京，熱門地區 A1 常常額滿，要換時段或換地區重試。
 - Oracle 的 Ubuntu 映像預設有 iptables 規則擋掉 80/443，除了在 VCN Security List 開放，主機內也要開。
