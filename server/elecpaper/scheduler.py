@@ -55,7 +55,7 @@ class State:
 @dataclass
 class Decision:
     page: str | None
-    reason: Literal["slot_change", "interval", "photo_rotate", "none", "quiet"]
+    reason: Literal["slot_change", "interval", "photo_rotate", "manual_refresh", "none", "quiet"]
 
 
 def _instances(slot: Slot, d: date) -> tuple[datetime, datetime] | None:
@@ -94,6 +94,10 @@ def decide(now: datetime, slots: list[Slot], state: State,
     if state.manual_page and state.manual_until_slot_key == key:
         # A hold saved by an older version has no timestamp: treat it as expired.
         if manual_hold is None or (state.manual_at and now - state.manual_at < manual_hold):
+            # A pushed weather/stocks page keeps its numbers fresh; a pushed photo stays put.
+            since = max(t for t in (state.manual_at, state.last_auto_refresh) if t)
+            if state.manual_page in ("weather", "stocks") and now - since >= min_gap:
+                return Decision(state.manual_page, "manual_refresh")
             return Decision(None, "none")
     if key != state.last_slot_key:
         return Decision(None, "quiet") if page == "quiet" else Decision(page, "slot_change")
@@ -202,7 +206,8 @@ class Runner:
             d = decide(now, slots, state, timedelta(hours=ds["photo_interval_hours"]),
                        timedelta(minutes=ds["min_gap_minutes"]), hold)
             key = active_slot(now, slots)[1]
-            if state.manual_page and (key != state.manual_until_slot_key or d.page):
+            if state.manual_page and (key != state.manual_until_slot_key
+                                      or (d.page and d.reason != "manual_refresh")):
                 state.manual_page = state.manual_until_slot_key = state.manual_at = None
             if d.page:
                 await self._show(d.page, now, state, advance_photo=d.reason == "photo_rotate"

@@ -50,7 +50,8 @@ def test_manual_push_holds_until_next_slot():
     s = State(last_auto_refresh=at(9, 0), last_slot_key=key, manual_page="stocks",
               manual_until_slot_key=key, manual_at=at(10, 0), last_photo_change=at(7, 0))
     # setting "到下一個時段" (manual_hold=None): would rotate photo, but manual holds
-    assert decide(at(12, 0), DEFAULT_SLOTS, s, manual_hold=None).page is None
+    # still showing the pushed stocks page (refreshing its numbers), not rotating photos
+    assert decide(at(12, 0), DEFAULT_SLOTS, s, manual_hold=None) == Decision("stocks", "manual_refresh")
     assert decide(at(13, 30), DEFAULT_SLOTS, s, manual_hold=None) == Decision("stocks", "slot_change")
 
 
@@ -82,7 +83,7 @@ def test_manual_hold_expires_after_an_hour():
 
 def test_manual_hold_until_next_slot_when_disabled():
     s = _held(17, 12)
-    assert decide(at(22, 0, 20), DEFAULT_SLOTS, s, manual_hold=None).page is None
+    assert decide(at(22, 0, 20), DEFAULT_SLOTS, s, manual_hold=None) == Decision("stocks", "manual_refresh")
 
 
 def test_slot_change_still_ends_hold_early():
@@ -94,3 +95,40 @@ def test_legacy_hold_without_timestamp_is_released():
     s = _held(17, 12)
     s.manual_at = None            # state saved by the previous version
     assert decide(at(18, 15, 20), DEFAULT_SLOTS, s, manual_hold=timedelta(hours=1)).page == "photo"
+
+
+# ---- manually pushed info pages keep their numbers fresh while held ----
+
+def _pushed(page, h, m, day=20):
+    key = active_slot(at(h, m, day), DEFAULT_SLOTS)[1]
+    return State(last_auto_refresh=at(14, 0, day), last_slot_key=key, manual_page=page,
+                 manual_until_slot_key=key, manual_at=at(h, m, day), last_photo_change=at(15, 0, day))
+
+
+def test_pushed_stocks_refresh_every_min_gap_while_held():
+    s = _pushed("stocks", 16, 0)
+    kw = dict(min_gap=timedelta(minutes=30), manual_hold=timedelta(hours=1))
+    assert decide(at(16, 20, 20), DEFAULT_SLOTS, s, **kw).page is None
+    assert decide(at(16, 31, 20), DEFAULT_SLOTS, s, **kw) == Decision("stocks", "manual_refresh")
+    s.last_auto_refresh = at(16, 31, 20)
+    assert decide(at(16, 45, 20), DEFAULT_SLOTS, s, **kw).page is None
+    assert decide(at(17, 1, 20), DEFAULT_SLOTS, s, **kw) == Decision("photo", "photo_rotate")   # hold over
+
+
+def test_pushed_photo_stays_put_while_held():
+    s = _pushed("photo", 16, 0)
+    assert decide(at(16, 45, 20), DEFAULT_SLOTS, s, min_gap=timedelta(minutes=30),
+                  manual_hold=timedelta(hours=1)).page is None
+
+
+async def test_runner_keeps_hold_through_manual_refresh(app, renderer, settings):
+    from datetime import datetime
+    from elecpaper.scheduler import Runner, _load_state
+    from elecpaper import db as _db
+    r = Runner(app.state.conn, app.state.store, renderer, settings, fetch=False)
+    _db.set_setting(app.state.conn, "display", {"min_gap_minutes": 30, "manual_hold_minutes": 60})
+    await r.push("weather", now=at(16, 0, 20))
+    d = await r.tick(at(16, 31, 20))
+    assert d == Decision("weather", "manual_refresh")
+    st = _load_state(app.state.conn)
+    assert st.manual_page == "weather" and app.state.store.current().page == "weather"
