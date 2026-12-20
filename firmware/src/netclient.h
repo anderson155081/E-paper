@@ -1,7 +1,7 @@
 #pragma once
 #include <Arduino.h>
 
-enum class FetchResult { Unchanged, NewFrame, Error };
+enum class FetchResult { Unchanged, NewFrame, Error, Unauthorized };
 
 void net_begin();                       // connect WiFi (blocking up to ~20 s), start mDNS resolver
 bool net_ensure();                      // reconnect if needed; true when connected

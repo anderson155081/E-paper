@@ -93,7 +93,8 @@ DOMAIN="$(get_env DUCKDNS_DOMAIN).duckdns.org"
 say "6/7 設定自動啟動、HTTPS、DuckDNS 自動更新"
 if [ "$SKIP_SYSTEM" != 1 ]; then
   sudo cp "$APP_DIR/deploy/elec-paper.service" "$APP_DIR/deploy/duckdns.service" "$APP_DIR/deploy/duckdns.timer" /etc/systemd/system/
-  printf '%s {\n\trequest_body {\n\t\tmax_size 200MB\n\t}\n\treverse_proxy 127.0.0.1:8000\n}\n' "$DOMAIN" \
+  # Let's Encrypt only: the board trusts just the ISRG roots (firmware/include/ca_certs.h)
+  printf '%s {\n\ttls {\n\t\tissuer acme\n\t}\n\trequest_body {\n\t\tmax_size 200MB\n\t}\n\treverse_proxy 127.0.0.1:8000\n}\n' "$DOMAIN" \
     | sudo tee /etc/caddy/Caddyfile > /dev/null
   sudo systemctl daemon-reload
   sudo systemctl start duckdns.service || echo "  ⚠️ DuckDNS 更新失敗，請確認 token 是否正確（之後每 5 分鐘會自動再試）"

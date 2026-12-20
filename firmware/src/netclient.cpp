@@ -2,25 +2,44 @@
 #include <ESPmDNS.h>
 #include <HTTPClient.h>
 #include <WiFi.h>
+#include <WiFiClientSecure.h>
+#include "ca_certs.h"
 #include "epd13in3e.h"
 #include "secrets.h"
 
-#define FW_VERSION "0.1.0"
+#define FW_VERSION "0.2.0"
 
 static String base_url;
 static uint8_t* scratch = nullptr;  // download target; copied to the caller's buffer only when complete
+static const bool kTls = String(SERVER_URL).startsWith("https://");
+static WiFiClient plain;
+static WiFiClientSecure secure;
 
-static String resolve_host() {
-  String host = SERVER_HOST;
-  if (host.endsWith(".local")) {
-    String name = host.substring(0, host.length() - 6);
-    for (int i = 0; i < 3; i++) {
-      IPAddress ip = MDNS.queryHost(name, 2000);
-      if (ip != IPAddress()) return ip.toString();
-    }
-    Serial.printf("mdns: could not resolve %s\n", host.c_str());
+static WiFiClient& transport() { return kTls ? (WiFiClient&)secure : plain; }
+
+// SERVER_URL without a trailing slash; for http://<name>.local[:port] the name is resolved via mDNS
+// (the ESP32's resolver doesn't do .local), https URLs are used as-is.
+static String resolve_base() {
+  String url = SERVER_URL;
+  while (url.endsWith("/")) url.remove(url.length() - 1);
+  if (kTls) return url;
+  int host_start = url.indexOf("://") + 3;
+  int host_end = url.indexOf(':', host_start);
+  if (host_end < 0) host_end = url.indexOf('/', host_start);
+  if (host_end < 0) host_end = url.length();
+  String host = url.substring(host_start, host_end);
+  if (!host.endsWith(".local")) return url;
+  for (int i = 0; i < 3; i++) {
+    IPAddress ip = MDNS.queryHost(host.substring(0, host.length() - 6), 2000);
+    if (ip != IPAddress()) return url.substring(0, host_start) + ip.toString() + url.substring(host_end);
   }
-  return host;
+  Serial.printf("mdns: could not resolve %s\n", host.c_str());
+  return url;
+}
+
+static void begin(HTTPClient& http, const String& path) {
+  http.begin(transport(), base_url + path);
+  http.addHeader("Authorization", String("Bearer ") + DEVICE_TOKEN);
 }
 
 void net_begin() {
@@ -33,12 +52,13 @@ void net_begin() {
                 WiFi.localIP().toString().c_str(), WiFi.RSSI());
   delay(1000);  // first requests right after association often time out
   MDNS.begin("elec-paper");
+  if (kTls) secure.setCACert(LE_ROOT_CAS);
   if (!scratch) scratch = (uint8_t*)ps_malloc(EPD_FRAME_BYTES);
 }
 
 bool net_ensure() {
   if (WiFi.status() == WL_CONNECTED) {
-    if (base_url.isEmpty()) base_url = "http://" + resolve_host() + ":" + String(SERVER_PORT);
+    if (base_url.isEmpty()) base_url = resolve_base();
     return true;
   }
   WiFi.reconnect();
@@ -54,11 +74,16 @@ FetchResult fetch_frame(uint8_t* buf, char* hash_inout, uint32_t* next_poll_s) {
   http.setTimeout(15000);
   const char* keys[] = {"X-Frame-Hash", "X-Next-Poll"};
   http.collectHeaders(keys, 2);
-  http.begin(base_url + "/api/device/frame?have=" + hash_inout);
+  begin(http, String("/api/device/frame?have=") + hash_inout);
   uint32_t t = millis();
   int code = http.GET();
   if (http.hasHeader("X-Next-Poll")) *next_poll_s = http.header("X-Next-Poll").toInt();
   if (code == 304 || code == 204) { http.end(); return FetchResult::Unchanged; }
+  if (code == 401) {
+    Serial.println("frame: 裝置金鑰錯誤（401），請檢查 secrets.h 的 DEVICE_TOKEN；5 分鐘後重試");
+    http.end();
+    return FetchResult::Unauthorized;
+  }
   if (code != 200) {
     Serial.printf("frame: http %d\n", code);
     http.end();
@@ -96,7 +121,7 @@ static void post_json(const char* path, const String& body, uint16_t timeout_ms 
   if (!net_ensure()) return;
   HTTPClient http;
   http.setTimeout(timeout_ms);
-  http.begin(base_url + path);
+  begin(http, path);
   http.addHeader("Content-Type", "application/json");
   int code = http.POST(body);
   if (code != 204) Serial.printf("post %s: http %d\n", path, code);

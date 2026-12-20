@@ -68,6 +68,7 @@ void loop() {
     case FetchResult::NewFrame: backoff_s = 0; show(); break;
     case FetchResult::Unchanged: backoff_s = 0; break;
     case FetchResult::Error: backoff_s = backoff_s ? min<uint32_t>(backoff_s * 2, 300) : 5; break;
+    case FetchResult::Unauthorized: backoff_s = 300; break;
   }
   uint32_t wait = backoff_s ? backoff_s : (next_poll_s ? next_poll_s : 30);
   next_at = millis() + wait * 1000;

@@ -23,7 +23,7 @@ fi
 HOST="$(scutil --get LocalHostName 2>/dev/null || hostname -s).local"
 echo
 echo "伺服器啟動中。手機（連同一個 WiFi）打開： http://$HOST:8000"
-echo "板子的 secrets.h 裡 SERVER_HOST 要填：$HOST"
+echo "板子的 secrets.h： SERVER_URL \"http://$HOST:8000\"，DEVICE_TOKEN 見 server/.env"
 echo "按 Ctrl+C 停止。"
 echo
 exec uv run python -m elecpaper.main
