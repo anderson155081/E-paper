@@ -1,0 +1,9 @@
+{
+  "name": "牆面",
+  "short_name": "牆面",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#E6E9EB",
+  "theme_color": "#E6E9EB",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
+}

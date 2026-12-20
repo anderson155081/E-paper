@@ -1,9 +1,13 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import uvicorn
 from fastapi import FastAPI
 
 from . import db
+from fastapi.staticfiles import StaticFiles
+
+from .api_app import router as app_router
 from .api_device import router as device_router
 from .config import Settings
 from .epaper import quantize_exact
@@ -35,6 +39,10 @@ def create_app(settings: Settings, start_background: bool = True) -> FastAPI:
     app.state.last_poll = None
     app.state.on_button = lambda name: None
     app.include_router(device_router)
+    app.include_router(app_router)
+    web = Path(__file__).parent.parent / "web"
+    if web.exists():
+        app.mount("/", StaticFiles(directory=web, html=True), name="web")
     if start_background and app.state.store.current() is None:
         app.state.store.set(quantize_exact(testpattern.build("portrait")), "test")
     return app
