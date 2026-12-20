@@ -39,7 +39,7 @@ export DEBIAN_FRONTEND=noninteractive
 echo iptables-persistent iptables-persistent/autosave_v4 boolean true | sudo debconf-set-selections
 echo iptables-persistent iptables-persistent/autosave_v6 boolean true | sudo debconf-set-selections
 sudo apt-get update -qq
-sudo apt-get install -y -qq git curl python3 debian-keyring debian-archive-keyring apt-transport-https gnupg iptables-persistent > /dev/null
+sudo apt-get install -y -qq git curl python3 libatomic1 debian-keyring debian-archive-keyring apt-transport-https gnupg iptables-persistent > /dev/null
 if ! command -v caddy > /dev/null; then
   curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' \
     | sudo gpg --batch --yes --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
