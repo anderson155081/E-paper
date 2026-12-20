@@ -50,3 +50,14 @@ async def test_aqi_accepts_bare_list():
     respx.get(url__startswith="https://data.moenv.gov.tw/").mock(return_value=httpx.Response(200, json=data))
     async with httpx.AsyncClient() as c:
         assert (await aqi.fetch_hsinchu(c, "KEY")).aqi == 45
+
+
+@respx.mock
+async def test_weather_parses_real_cwa_response():
+    respx.get(url__startswith="https://opendata.cwa.gov.tw/").mock(
+        return_value=httpx.Response(200, json=json.loads((FX / "cwa_hsinchu_real.json").read_text())))
+    async with httpx.AsyncClient() as c:
+        w = await weather.fetch_hsinchu(c, "KEY", now=datetime(2026, 12, 20, 13, 0, tzinfo=TZ))
+    assert w.temp == 15 and w.desc == "短暫雨"
+    assert w.t_min <= w.temp <= w.t_max
+    assert 1 <= len(w.pop_12h) <= 4 and w.pop_12h[0][1] == 30
