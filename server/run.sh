@@ -14,7 +14,8 @@ fi
 
 uv sync -q
 uv run python -m elecpaper.secrets_init .env
-if ! ls "$HOME/Library/Caches/ms-playwright" 2>/dev/null | grep -q '^chromium'; then
+if ! compgen -G "$HOME/Library/Caches/ms-playwright/chromium*" > /dev/null \
+   && ! compgen -G "$HOME/.cache/ms-playwright/chromium*" > /dev/null; then
   echo "第一次執行：下載排版用的 Chromium（約 150MB）…"
   uv run playwright install chromium
 fi

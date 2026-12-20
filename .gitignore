@@ -9,3 +9,4 @@ __pycache__/
 .superpowers/
 .DS_Store
 firmware/vendor/
+server/elecpaper-data-*.tar.gz
