@@ -1,0 +1,11 @@
+{% macro money(v, sign=False) -%}
+{%- if v is none -%}—{%- else -%}
+{%- if sign and v > 0 %}+{% elif v < 0 %}−{% endif %}NT${{ "{:,.0f}".format(v|abs) }}
+{%- endif -%}
+{%- endmacro %}
+{% macro price(v, cur="TWD") -%}
+{%- if v >= 1000 %}{{ "{:,.0f}".format(v) }}{% elif v >= 100 and cur == "TWD" %}{{ "{:,.1f}".format(v) }}{% else %}{{ "{:,.2f}".format(v) }}{% endif -%}
+{%- endmacro %}
+{% macro signed(v, digits=2) -%}
+{%- if v > 0 %}▲{% elif v < 0 %}▼{% else %}—{% endif %} {{ ("{:,.%df}" % digits).format(v|abs) }}
+{%- endmacro %}

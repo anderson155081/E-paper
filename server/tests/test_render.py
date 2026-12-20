@@ -1,16 +1,5 @@
 import numpy as np
-import pytest_asyncio
-
 from elecpaper.epaper import Color, quantize_exact
-from elecpaper.render import HtmlRenderer
-
-
-@pytest_asyncio.fixture(scope="session")
-async def renderer():
-    r = HtmlRenderer()
-    await r.start()
-    yield r
-    await r.stop()
 
 
 async def test_render_size_and_pure_palette(renderer):

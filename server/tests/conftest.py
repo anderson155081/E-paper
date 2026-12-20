@@ -62,3 +62,16 @@ def heic_bytes():
 @pytest.fixture
 def db_conn(tmp_path):
     return db.connect(tmp_path / "t.db")
+
+
+import pytest_asyncio
+
+from elecpaper.render import HtmlRenderer
+
+
+@pytest_asyncio.fixture(scope="session")
+async def renderer():
+    r = HtmlRenderer()
+    await r.start()
+    yield r
+    await r.stop()

@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% from "_macros.html" import money, price, signed %}
+{% block style %}
+  body { padding: 72px 72px 0; display: flex; flex-direction: column; }
+  header { display: flex; align-items: flex-end; justify-content: space-between;
+    border-bottom: 6px solid var(--black); padding-bottom: 24px; }
+  header h1 { font-size: 96px; font-weight: 700; line-height: 1; letter-spacing: 4px; }
+  header .meta { text-align: right; font-size: 30px; line-height: 1.5; }
+  .stale { color: var(--red); font-weight: 700; }
+  .rows { flex: 1; display: flex; flex-direction: column; }
+  .row { display: grid; grid-template-columns: 1fr auto; align-items: center;
+    padding: {{ 34 if rows|length <= 6 else 20 }}px 0; border-bottom: 2px solid var(--black); }
+  .name { font-size: 54px; font-weight: 700; line-height: 1.15; }
+  .code { font-size: 28px; margin-left: 14px; font-weight: 400; }
+  .hold { font-size: 28px; margin-top: 8px; }
+  .hold b { font-weight: 700; }
+  .right { text-align: right; }
+  .price { font-size: 68px; font-weight: 700; line-height: 1.05; }
+  .chg { font-size: 34px; font-weight: 700; margin-top: 4px; }
+  .red { color: var(--red); } .green { color: var(--green); } .black { color: var(--black); }
+  .empty { font-size: 44px; margin-top: 120px; text-align: center; }
+  footer { padding: 36px 0 64px; border-top: 6px solid var(--black);
+    display: flex; justify-content: space-between; align-items: flex-end; }
+  footer .label { font-size: 30px; }
+  footer .big { font-size: 64px; font-weight: 700; line-height: 1.1; }
+  footer .note { font-size: 26px; margin-top: 6px; }
+{% endblock %}
+{% block body %}
+<header>
+  <h1>股票</h1>
+  <div class="meta">
+    <div>{{ date_label }}</div>
+    <div>更新於 {{ updated.strftime("%H:%M") }}{% if stale %} <span class="stale">（資料延遲）</span>{% endif %}</div>
+  </div>
+</header>
+<section class="rows">
+{% for r in rows %}
+  <div class="row">
+    <div>
+      <div class="name">{{ r.name }}{% if r.name != r.code %}<span class="code">{{ r.code }}</span>{% endif %}</div>
+      {% if r.quantity %}
+      <div class="hold">持有 {{ "{:,g}".format(r.quantity) }}{{ " 股" if r.market != "crypto" else " 顆" }}
+        · 市值 <b>{{ money(r.value_twd) }}</b>
+        · 今日 <b class="{{ r.color }}">{{ money(r.today_pl_twd, True) }}</b></div>
+      {% endif %}
+    </div>
+    <div class="right">
+      <div class="price">{% if r.currency == "USD" %}<span style="font-size:36px">US$</span>{% endif %}{{ price(r.price, r.currency) }}</div>
+      <div class="chg {{ r.color }}">{{ signed(r.change) }}　{{ "{:+.2f}".format(r.change_pct) }}%</div>
+    </div>
+  </div>
+{% else %}
+  <div class="empty">還沒有自選股，請在手機 app 新增</div>
+{% endfor %}
+</section>
+{% if has_holdings %}
+<footer>
+  <div>
+    <div class="label">總市值</div>
+    <div class="big">{{ money(total_value_twd) }}</div>
+    {% if fx_missing %}<div class="note">匯率暫缺，美元部位未計入</div>{% elif usd_twd %}<div class="note">USD/TWD {{ "%.2f"|format(usd_twd) }}</div>{% endif %}
+  </div>
+  <div style="text-align:right">
+    <div class="label">今日損益</div>
+    <div class="big {{ total_color }}">{{ money(total_today_pl_twd, True) }}</div>
+  </div>
+</footer>
+{% else %}<div style="height:72px"></div>{% endif %}
+{% endblock %}
