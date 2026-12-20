@@ -1,0 +1,15 @@
+[Unit]
+Description=elec-paper e-ink wall server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/opt/elec-paper/server
+Environment=TZ=Asia/Taipei
+ExecStart=/opt/elec-paper/server/.venv/bin/uvicorn elecpaper.main:app_from_env --factory --host 127.0.0.1 --port 8000 --proxy-headers --forwarded-allow-ips 127.0.0.1
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
