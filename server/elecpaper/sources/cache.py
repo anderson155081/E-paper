@@ -17,7 +17,7 @@ class Cached(Generic[T]):
         self.path = Path(data_dir) / "cache" / f"{name}.json"
         self.encode, self.decode = encode, decode
 
-    def _load(self) -> tuple[T | None, datetime | None]:
+    def last(self) -> tuple[T | None, datetime | None]:
         if not self.path.exists():
             return None, None
         d = json.loads(self.path.read_text())
@@ -28,7 +28,7 @@ class Cached(Generic[T]):
             value = await fetch()
         except Exception as e:  # any network/parse failure falls back to the last good value
             log.warning("source %s failed: %r", self.path.stem, e)
-            v, at = self._load()
+            v, at = self.last()
             return v, at, True
         at = datetime.now(TZ)
         self.path.parent.mkdir(parents=True, exist_ok=True)

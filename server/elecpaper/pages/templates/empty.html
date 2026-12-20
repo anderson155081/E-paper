@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block style %}
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 80px; }
+  .frame { width: 260px; height: 200px; border: 10px solid var(--black); border-radius: 20px; position: relative; margin-bottom: 60px; }
+  .frame:after { content: ""; position: absolute; left: 30px; bottom: 30px; width: 0; height: 0;
+    border-left: 60px solid transparent; border-right: 60px solid transparent; border-bottom: 90px solid var(--blue); }
+  .frame:before { content: ""; position: absolute; right: 40px; top: 30px; width: 46px; height: 46px; border-radius: 50%; background: var(--yellow); border: 5px solid var(--black); }
+  h1 { font-size: 88px; font-weight: 700; }
+  p { font-size: 40px; margin-top: 24px; }
+{% endblock %}
+{% block body %}<div class="frame"></div><h1>{{ title }}</h1><p>{{ hint }}</p>{% endblock %}

@@ -48,6 +48,8 @@ def status(request: Request, body: Status) -> None:
 
 
 @router.post("/button", status_code=204)
-def button(request: Request, body: Button) -> None:
+async def button(request: Request, body: Button) -> None:
     _touch(request)
-    request.app.state.on_button(body.button)
+    result = request.app.state.on_button(body.button)
+    if hasattr(result, "__await__"):
+        await result

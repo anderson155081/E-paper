@@ -9,12 +9,24 @@ from .config import Settings
 from .epaper import quantize_exact
 from .frames import FrameStore
 from .pages import testpattern
+from .render import HtmlRenderer
+from .scheduler import Runner
 
 
 def create_app(settings: Settings, start_background: bool = True) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        if start_background:
+            renderer = HtmlRenderer()
+            await renderer.start()
+            runner = Runner(app.state.conn, app.state.store, renderer, settings)
+            app.state.runner = runner
+            app.state.on_button = runner.on_button
+            runner.start()
         yield
+        if start_background:
+            await runner.stop()
+            await renderer.stop()
 
     app = FastAPI(title="elec-paper", lifespan=lifespan)
     app.state.settings = settings
