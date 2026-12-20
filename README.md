@@ -21,3 +21,8 @@ cd server && uv run pytest              # 伺服器測試
 uv run python -m elecpaper.preview stocks /tmp/stocks.png   # 預覽某一頁
 cd firmware && pio run                  # 編譯韌體
 ```
+
+## 授權
+
+程式碼以 [MIT 授權](LICENSE) 釋出。內附的 Noto Sans TC 字型為 SIL Open Font License 1.1。
+面板初始化序列參考 Waveshare 13.3" e-Paper (E) 驅動。GoodDisplay 使用手冊有版權，請自行到[官方網站](https://www.good-display.com/companyfile/2213.html)下載。
