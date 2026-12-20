@@ -1,0 +1,10 @@
+*.bin
+server/.env
+firmware/include/secrets.h
+server/data/
+.pio/
+.venv/
+__pycache__/
+.pytest_cache/
+.superpowers/
+.DS_Store
