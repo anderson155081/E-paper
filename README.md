@@ -14,6 +14,14 @@
 4. [手機加到主畫面](docs/guides/04-手機加到主畫面.md)
 5. [上牆與走線](docs/guides/05-上牆與走線.md)
 
+### 搬到雲端（Oracle Cloud 永久免費，Mac 不用一直開著）
+
+6. [註冊 Oracle Cloud](docs/guides/06-註冊Oracle雲端.md)
+7. [建立雲端主機](docs/guides/07-建立雲端主機.md)
+8. [DuckDNS 網址](docs/guides/08-DuckDNS網址.md)
+9. [部署與更新](docs/guides/09-部署與更新.md)
+10. [搬家與重新燒錄](docs/guides/10-搬家與重新燒錄.md)
+
 ## 開發
 
 ```bash
